@@ -59,6 +59,9 @@ claude plugin marketplace add jsamitt/proof-claude-plugin
 claude plugin install proof@proof
 ```
 
+Proof's hooks need **python3** and the GitHub CLI (`gh`). macOS has python3 once the
+Xcode command line tools are installed (the same install that provides `git`).
+
 Then, in any project, **on your own computer**:
 
 ```
@@ -358,7 +361,7 @@ up on your board and issue list, not as a notification.
 
 ## Guardrails
 
-Six hooks, all cheap, all on by default except verify on stop:
+Seven hooks, all cheap, all on by default except verify on stop:
 
 | Hook | Blocks |
 |---|---|
@@ -368,10 +371,17 @@ Six hooks, all cheap, all on by default except verify on stop:
 | Verify on stop | Finishing while `verify.steps` fail (opt-in per project) |
 | Compaction archive | Nothing — it saves the transcript before it is summarised |
 | Update check | Nothing — on a new session, offers a newer Proof when this project's install is behind (see *Updating*) |
+| Python check | Nothing — on a new session, warns once if python3 is missing (see below) |
 
 Database rules only fire when a database tool is actually run, and a commit message
 that *mentions* a dangerous command is not refused — but a dangerous command chained after
-one still is. The cases live in `tests/pre-bash-guard.test.sh`.
+one still is. The cases live in `tests/pre-bash-guard.test.sh` and `tests/pre-write-guard.test.sh`.
+
+If python3 is missing or broken, the guards switch to **backup mode** rather than
+switching off: a plain-shell check of the same rules that still refuses destructive
+commands and protected files, but may also refuse a commit message that only mentions
+one, and skips the branch check. A guard that crashes or times out refuses the action
+too (`onFailure: block`, Claude Code v2.1.295 and later).
 
 The branch check remembers each session's branch (in `.git/proof-sessions/`, never
 committed) on its first command, and after that only when it switches itself, so a
