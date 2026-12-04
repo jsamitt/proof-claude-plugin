@@ -170,6 +170,11 @@ if this session can run the UI (a dev server, a simulator tool), put each built 
 beside its artboard and report what differs; if it cannot, add every state to the manual
 list below. A state you did not look at is not matched.
 
+If `commands.run` is set and a manual check involves seeing the change running, suggest
+the user try Claude Code's built-in `/verify` (it builds and runs the app to confirm the
+change does what it should). Only the user can start it, so suggest it; do not claim it
+was run. The manual list below stays the user's either way.
+
 Then surface `verify.manual` as an explicit list for the user — the checks only they can
 do. **Never describe a manual check as passed.** "Tested in the simulator" is a claim
 only a human can make, and a harness that fabricates it is worse than one with no
@@ -237,7 +242,10 @@ Per `_partials/discovered.md`. File only what is approved.
 
 ## Hand back
 
-PR URL, verification results, and what still needs a human check.
+PR URL, verification results, and what still needs a human check. Also offer Claude
+Code's built-in `/steward` as a command for the user to type: it watches the open PR and
+handles failing checks, conflicts and review comments. Claude Code only lets the user
+start it, so say "type `/steward` to have the PR watched" and never say Proof started it.
 
 Then **ask what to do next**, per `_partials/chain.md` — never start the next step unasked. If the user pauses here, the chain
 offers a learnings sweep first: this session is the only place the build conversation

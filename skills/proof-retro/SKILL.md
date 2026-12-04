@@ -315,7 +315,7 @@ and close it. In an interactive run, then archive every closed retro still on th
 per `_partials/board.md`, if the board can be reached. An unattended run cannot reach it:
 the new retro issue ends with one line, *"Board not updated from the cloud: #{old} (closed
 retro) should come off the board. It catches up on your next `/proof-plan`."*, and the
-run's summary says the same. The next `/proof-plan` or `/proof-ship` archives it.
+run's summary says the same. The next `/proof-plan` or `/proof-release` archives it.
 
 ## Unattended mode (`--scheduled`)
 

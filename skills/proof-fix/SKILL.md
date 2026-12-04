@@ -157,7 +157,9 @@ fails the way the plan comment says.
 ## Hand back
 
 The PR URL, the root cause in one line, and the verification results — including what
-still needs a human check.
+still needs a human check. Also offer `/steward` as a command for the user to type, as
+`/proof-work` does: it watches the open PR for failing checks and review comments. Only
+the user can start it, so never say Proof started it.
 
 Then **ask what to do next**, per `_partials/chain.md` — never start the next step unasked. The next link is the same as after
 `/proof-work`: review.

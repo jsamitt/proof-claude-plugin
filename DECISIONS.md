@@ -7,6 +7,22 @@ Read this before changing the plugin's manifest, hooks or setup.
 
 ---
 
+## 2026-12-04 — Proof owns the judgement and borrows Claude Code's mechanics
+
+**Decision:** Proof owns what Claude Code's built-ins cannot know: specs and acceptance
+criteria, the criteria-and-risk reviewers, the board and this decisions file. It borrows the
+mechanics: after a PR opens, `/proof-work` and `/proof-fix` offer `/steward` (the user
+types it); `/proof-work`'s verify step suggests `/verify` when `commands.run` is set. Review
+stays Proof's own: `/proof-review` does not call `/code-review`. `/proof-ship` is renamed
+`/proof-release` so it is not mistaken for built-in `/ship` (push, PR, watch); the old name
+stays as an alias for one release, then goes.
+**Why:** `/code-review` has no acceptance criteria and no project risk areas, which is
+exactly what makes Proof's review worth having. `/ship` and `/steward` start only when the
+user types them, so Proof can only offer them, never run them. Running `/ship` on a branch
+Proof already opened a PR for would review it a second time.
+**Rejected:** Building Proof's own PR watch (the built-in does it); using `/code-review`
+inside `/proof-review` (it would replace criteria-based review with correctness-only).
+
 ## 2026-10-13 — Unattended runs trust identities, not titles, and change only an allowlist
 
 **Decision:** The retro routine acts only on retro issues opened by the repository owner
@@ -17,7 +33,7 @@ short allowlist (add to `review.risk_focus`, `design.rules` or `goals`; set
 **Why:** On a public repository anyone can open an issue, and as its author can edit and
 tick it. The first draft found its issue by title, so a stranger's "Proof retro" issue
 could make the routine open a pull request from the owner's account, including changes to
-`ship.steps`, which `/proof-ship` runs. Merging was the only gate.
+`ship.steps`, which `/proof-release` runs. Merging was the only gate.
 **Rejected:** A denylist of guard keys written as patterns (`ship.*`, `verify.*`). Setting
 the parent key (`ship`) replaces the whole block and matches no pattern, and the list
 missed keys that weaken protection without running anything (`review.lenses`,
@@ -220,7 +236,7 @@ stage, so a duplicate closed by this check, by plan's cleanup or from the digest
 up as **Shipped**. Anything closed without shipping is now archived off the board
 (`board_archive`) in the same step. `/proof-init` also offers to delete that workflow and
 *Pull request merged*. Where they are gone (every board Proof has set up so far), nothing
-moves an issue to Shipped except `/proof-ship`'s close-out, so an issue whose PR merged
+moves an issue to Shipped except `/proof-release`'s close-out, so an issue whose PR merged
 waits at In Review until then. That is by design: a card reaches Shipped when it ships,
 not when it merges (amended 2026-10-13, after #12 sat at In Review and was mistaken for a
 broken board).
@@ -268,10 +284,10 @@ refuse the test itself.
 ## 2026-09-24 — Changelog lines are written with each change; ship only assembles them
 
 **Decision:** `/proof-work` and `/proof-fix` add a line to `[Unreleased]` in the same PR
-as the change. `/proof-ship` renames that section to the new version on a release branch
+as the change. `/proof-release` renames that section to the new version on a release branch
 and opens it as its own PR, then deploys once that is merged.
 **Why:** The base branch is protected, so a release cannot commit files at deploy time —
-an earlier `/proof-ship` told itself to commit the version bump after deploying, which the
+an earlier `/proof-release` (then called `/proof-ship`) told itself to commit the version bump after deploying, which the
 push guard would have refused. And an entry written while the change is fresh says *why*;
 one reconstructed from commit messages at release time only says *what*.
 

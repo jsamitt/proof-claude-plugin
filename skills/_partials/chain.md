@@ -38,16 +38,22 @@ does not ask again what to work on.
 | `/proof-handoff` → design still blocked | **Revise the design** with the revisions note, then `/proof-handoff {n} <new link>` | Settle the blocking items as exceptions or spec changes · Pause |
 | `/proof-handoff` → recorded | **Build it** — `/proof-work {n}` | Pick up a different issue · Pause |
 | `/proof-spec` → Discussion | **Spec another**, or pick up an issue | Pause |
-| `/proof-work` or `/proof-fix` → PR | **Review it** — `/proof-review {pr}` | Pick up a different issue · Pause |
+| `/proof-work` or `/proof-fix` → PR | **Review it** — `/proof-review {pr}` | Watch the PR (type `/steward`) · Pick up a different issue · Pause |
 | `/proof-review` with criticals | **Fix the criticals**, then re-review | Pause |
-| `/proof-review` clean | **Ship it** — once the PR is merged, `/proof-ship` | Ship later with other changes: pick up a different issue · Pause |
-| `/proof-ship` | **Capture learnings** — `/proof-learn` | Pick up a different issue · Pause |
+| `/proof-review` clean | **Release it** — once the PR is merged, `/proof-release` | Ship later with other changes: pick up a different issue · Pause |
+| `/proof-release` | **Capture learnings** — `/proof-learn` | Pick up a different issue · Pause |
 | `/proof-learn` | **Pick up the next issue** | Pause |
 
 Two things specific to shipping:
 
+- **Offering `/steward` is an option, never a step.** After `/proof-work` or `/proof-fix`
+  opens a PR, add "Watch the PR: type `/steward`" to the options. It is Claude Code's own
+  command, only the user can start it, and it never merges. It does not replace
+  `/proof-review`. Do not suggest built-in `/ship` on a branch that already has a PR: it
+  would review the change a second time.
+
 - **Merging is the user's call.** After a clean review, say the PR needs merging on
-  GitHub first, and offer to run `/proof-ship` once they have. Never merge it yourself.
+  GitHub first, and offer to run `/proof-release` once they have. Never merge it yourself.
 - **Shipping later is a real option, not a failure.** A release can carry several issues.
   "Ship later" moves on to the next issue and leaves this one in review.
 

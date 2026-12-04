@@ -27,7 +27,7 @@ board_set "$ITEM" "In Dev"        # value from board.stages
 | Blocked, waiting on the user | unchanged | +`blocked` |
 | Closed without shipping (duplicate, superseded, not planned) | off the board | −`ready`, −`in_progress` |
 
-The `shipped` stage means **merged to the default branch**, not released — `/proof-ship`
+The `shipped` stage means **merged to the default branch**, not released — `/proof-release`
 is the separate release of already-merged work.
 
 ## The merge → Shipped move happens off-skill
@@ -41,7 +41,7 @@ Two mechanisms cover it, both set up by `/proof-init`:
    why `/proof-init` keeps that workflow on and pointed at the shipped stage (and removes
    only "Item closed", which misfires on every close).
 2. **`board_reconcile`** (backstop) sweeps any item still at `in_review` whose issue is
-   closed as completed and moves it to `shipped`. `/proof-ship` and `/proof-plan` call it,
+   closed as completed and moves it to `shipped`. `/proof-release` and `/proof-plan` call it,
    so drift self-heals on the next skill run — eventual, not instant, which is why the
    workflow is the primary fix.
 

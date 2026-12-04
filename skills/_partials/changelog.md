@@ -1,6 +1,6 @@
 # Changelog and release notes
 
-Used by `/proof-work` and `/proof-fix` (one entry per change) and `/proof-ship` (turning
+Used by `/proof-work` and `/proof-fix` (one entry per change) and `/proof-release` (turning
 those entries into a release). Read `ship.changelog` and `ship.store_notes` from the
 config.
 
@@ -55,7 +55,7 @@ Where there is no house style yet, per `_partials/voice.md`:
 
 ## Release notes for an app store
 
-If `ship.store_notes` is true, `/proof-ship` also drafts the store's "What's New" text
+If `ship.store_notes` is true, `/proof-release` also drafts the store's "What's New" text
 from the released entries. It is a different audience and a different job:
 
 - Written for the people who use the app — for a children's app, the parents

@@ -78,7 +78,7 @@ Rules:
      without a reason is recorded as completed, and its card would be filed under Shipped.
      Then take it off the board per `_partials/board.md`. If the board cannot be reached
      (a cloud run), list it in the digest's *Board not updated* line instead; the next
-     `/proof-plan` or `/proof-ship` on the developer's computer archives it.
+     `/proof-plan` or `/proof-release` on the developer's computer archives it.
    - `decision:*` — gather **all** ticked decisions into **one** branch and **one** pull
      request adding them to `learnings.file`. Never push to the base branch; the user
      merges the PR. Applied means "PR opened", not "recorded" — say so.
