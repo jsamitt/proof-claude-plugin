@@ -1,7 +1,8 @@
 ---
 name: proof-ship
 description: "Renamed: this is now /proof-release. Typing /proof-ship still works for one release: it says so, then runs /proof-release"
-model: haiku
+model: inherit
+effort: low
 disable-model-invocation: true
 ---
 

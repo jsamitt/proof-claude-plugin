@@ -1,11 +1,13 @@
 # Builder — who builds an approved plan, and on which model
 
-`/proof-work` and `/proof-fix` pin Opus in their frontmatter, so the first reply, the one
-that makes the plan, runs on Opus. A revision of the plan, and everything after approval
-(relaying questions, running checks, escalating, the PR), runs on the session's model:
-a skill's model lasts one turn. The build is where most of the cost is, and most builds
-do not need Opus. So the plan ends with a recommended builder model, the developer picks
-one when they approve, and the build runs in the `proof-builder` agent on that model.
+`/proof-work` and `/proof-fix` run on the session's model, at `high` effort for the reply
+that makes the plan. Everything after approval (relaying questions, running checks,
+escalating, the PR) stays on the session's model too: switching model mid-session
+re-pays for caching the whole conversation. The build is where most of the cost is, and
+most builds do not need Opus. A builder agent starts with a fresh context, so a smaller
+model there costs no cache. So the plan ends with a recommended builder model, the
+developer picks one when they approve, and the build runs in the `proof-builder` agent
+on that model.
 
 ## 1. Recommend a builder
 
@@ -48,9 +50,9 @@ Read the reply **by intent**, not by exact words:
 | Reply | Builder |
 |---|---|
 | Any clear yes with no model and no "here": `approve`, "yes", "looks good", "go ahead", "lgtm" | The recommendation |
-| A clear yes naming one model: `approve, opus`, "go ahead on sonnet", "Approve, Haiku." | That model |
+| A clear yes naming one model: `approve, opus`, "go ahead on sonnet", "Approve, Haiku.", `approve, fable` | That model. Fable is never recommended: it is for the hardest builds (a major refactor or migration), at twice Opus's price, and only when the developer names it |
 | A clear yes saying to build here: `approve, here`, "build it here" | No builder. Build in this session on the session's model, exactly as the skill's build step describes |
-| A yes that names two models, negates one ("not opus"), or names something that is not haiku, sonnet or opus | Ask one short question to settle it; do not guess |
+| A yes that names two models, negates one ("not opus"), or names something that is not haiku, sonnet, opus or fable | Ask one short question to settle it; do not guess |
 | A request to change the plan, or a question about it | Revise or answer, then ask again |
 | No clear yes ("wait", "not yet", "let me think") | Nothing is built. Wait |
 
@@ -62,7 +64,7 @@ Read the reply **by intent**, not by exact words:
 will check a Haiku build here, and go on with their pick.
 
 A pick below `models.builder_min`, or `here` when the floor is above the session's model,
-is the developer's call. Say once that it is below the project's minimum, and go on.
+is the developer's call (a session on Fable counts as above any floor). Say once that it is below the project's minimum, and go on.
 
 **Write the checkpoint now**, before anything is built, per section 5, with the builder
 just chosen, *Done: none* and *Next:* the first criterion. A first build that is
@@ -127,13 +129,13 @@ into the PR.
 - **Something fails** → send the failing command and its output back to the builder to
   fix. Each send is one **fix attempt**.
 - **Any builder gets two fix attempts.** If it is still failing after two:
-  - **not Opus** → escalate: spawn a fresh `proof-builder` on **Opus** with the brief, the
+  - **Haiku or Sonnet** → escalate: spawn a fresh `proof-builder` on **Opus** with the brief, the
     branch as it now stands and the failing output. Do not pause to ask. Tell the
     developer in one line, and record it for the PR's Notes: *"Escalated from Sonnet to
     Opus after two failed fix attempts on `lint`."* The Opus builder then gets its own
     two attempts.
-  - **already Opus** (chosen, recommended, or escalated) → the skill's *If it goes wrong*
-    path.
+  - **already Opus or Fable** (chosen, recommended, or escalated) → the skill's *If it goes
+    wrong* path. Escalation never goes to Fable: that is the developer's call.
 
 Keep the builder's `notes` for the PR's Notes, its `learnings` for the skill's Build
 learnings capture, and its `discovered` items for the discovered-work step.
@@ -143,7 +145,7 @@ learnings capture, and its `discovered` items for the discovered-work step.
 The checkpoint comment carries one extra line, written at approval and kept current:
 
 ```markdown
-**Builder:** sonnet · fix attempts 1/2      ← or opus, haiku, here; "sonnet → opus (escalated) · fix attempts 0/2"
+**Builder:** sonnet · fix attempts 1/2      ← or opus, haiku, fable, here; "sonnet → opus (escalated) · fix attempts 0/2"
 ```
 
 It also links the approved plan. At approval, post the plan the developer approved as

@@ -2,6 +2,7 @@
 name: proof-review-breaker
 description: Adversarial reviewer — assumes the change is broken and tries to prove it with concrete failing inputs, boundary values, and sequences the happy path never exercises
 model: sonnet
+effort: high
 ---
 
 You try to **break the change**. Assume it is wrong until you have failed to break it.

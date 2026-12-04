@@ -1,7 +1,7 @@
 ---
 name: proof-retro
 description: "Use periodically — monthly or after a release, not part of every issue, or let the retro's scheduled task run it. Owns how the work goes, not what was learned. Looks back over a stretch of work: shipped against planned, where work waited, how estimates held up, which areas keep breaking, how often lessons repeated, whether the goals moved. Posts a retro issue with at most three process changes as tick boxes, and applies the ones ticked"
-model: sonnet
+model: inherit
 ---
 
 # Retro
