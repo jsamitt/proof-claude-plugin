@@ -15,112 +15,102 @@ set -uo pipefail
 
 INPUT="$(cat)"
 
-# Decisions are written with printf, not python3: a refusal must still reach
+# Refusals are written with printf, not python3: a refusal must still reach
 # Claude Code on a machine where python3 is missing or broken.
-_json_str() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr '\n\t\r' '   '; }
-deny() {
-  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' \
-    "$(_json_str "$1")"
+. "${0%/*}/json-lite.sh" 2>/dev/null || {
+  printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Proof guard is incomplete (json-lite.sh missing). Reinstall Proof."}}'
   exit 0
 }
+deny() {
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' \
+    "$(json_str "$1")"
+  exit 0
+}
+refuse_match() {  # refuse_match <file> <pattern>
+  deny "Refused: '$1' is protected (matches '$2'). Secrets, lockfiles and project-listed paths are edited by the user, not the agent. Change it by hand, or adjust protected_paths in .claude/harness.json."
+}
 
+# The one list of built-in patterns, used by both modes. Templates
+# (.example, .sample, .template, .dist) carry no secrets and are never refused.
 BUILTIN='**/.env **/.env.* **/*.pem **/*.key **/*.p12 **/*.keystore **/id_rsa **/credentials.json **/package-lock.json **/yarn.lock **/pnpm-lock.yaml **/bun.lockb'
 
-# One line each, so a path with spaces stays whole.
-if PARSED="$(printf '%s' "$INPUT" | python3 -c 'import json,sys
-d = json.load(sys.stdin)
-print(d.get("tool_input", {}).get("file_path", "") or "-")
-print(d.get("cwd", "") or "-")' 2>/dev/null)"; then
-  MODE=full
-  FILE="$(printf '%s\n' "$PARSED" | sed -n 1p)"
-  CWD="$(printf '%s\n' "$PARSED" | sed -n 2p)"
-else
-  MODE=backup
-fi
-
-# ---- backup mode: python3 is missing or broken --------------------------------
-# Reads the raw JSON with sed and matches with shell globs, which treat * and **
-# alike and let * cross a /, as Python's fnmatch does. It refuses too much,
-# never too little: input it cannot read is refused.
-json_get() {  # json_get <key> <one-line json>: a top-level or nested string value
-  local v bs q
-  v="$(printf '%s' "$2" | sed -nE 's/.*"'"$1"'"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p')"
-  bs='\'; q='"'
-  v="${v//"$bs$q"/$q}"; v="${v//"$bs/"//}"; v="${v//"$bs$bs"/$bs}"
-  printf '%s' "$v"
-}
-if [ "$MODE" = backup ]; then
-  ONE="$(printf '%s' "$INPUT" | tr '\n\r' '  ')"
-  FILE="$(json_get file_path "$ONE")"
-  CWD="$(json_get cwd "$ONE")"
-  if [ -z "$FILE" ]; then
-    case "$ONE" in
-      *'"file_path"'*) deny "Refused: python3 is missing, and Proof's write guard could not read this edit's file path in backup mode. Install python3 to restore the full check." ;;
-    esac
-    exit 0
-  fi
-  base="${FILE##*/}"
-  case "$base" in *.example|*.sample|*.template|*.dist) exit 0 ;; esac
-
-  EXTRA=""
-  if [ -n "$CWD" ] && [ -f "$CWD/.claude/harness.json" ]; then
-    cfg="$(tr '\n\r\t' '   ' < "$CWD/.claude/harness.json")"
-    case "$cfg" in
-      *'"protected_paths"'*)
-        arr="$(printf '%s' "$cfg" | sed -nE 's/.*"protected_paths"[[:space:]]*:[[:space:]]*\[((("([^"\\]|\\.)*")|[[:space:],])*)\].*/\1/p')"
-        if [ -z "$arr" ] && ! printf '%s' "$cfg" | grep -Eq '"protected_paths"[[:space:]]*:[[:space:]]*(\[[[:space:]]*\]|null)'; then
-          deny "Refused: python3 is missing, and Proof's write guard could not read protected_paths in .claude/harness.json in backup mode. Install python3 to restore the full check."
-        fi
-        EXTRA="$(printf '%s' "$arr" | grep -oE '"([^"\\]|\\.)*"' | sed -e 's/^"//' -e 's/"$//')"
-        ;;
-    esac
-  fi
-
-  MATCH=""
-  set -f   # the patterns are globs for case, not for the filesystem
-  for pat in $BUILTIN $(printf '%s\n' "$EXTRA" | tr ' ' '\001'); do
-    pat="$(printf '%s' "$pat" | tr '\001' ' ')"
-    [ -n "$pat" ] || continue
-    tail="${pat#\*\*/}"
-    case "$FILE" in $pat) MATCH="$pat"; break ;; esac
-    case "$base" in $tail) MATCH="$pat"; break ;; esac
-    case "$FILE" in */$tail) MATCH="$pat"; break ;; esac
-  done
-  set +f
-fi
-
-# ---- full mode ---------------------------------------------------------------
-if [ "$MODE" = full ]; then
-[ "$FILE" = "-" ] && exit 0
-CFG="$CWD/.claude/harness.json"
-
-MATCH="$(python3 - "$FILE" "$CFG" <<'PY2' 2>/dev/null
+# ---- full mode: python3 reads the input and matches -----------------------------
+# Paths travel inside python only, never through a shell line split, so a path
+# containing a newline or space is matched whole. Prints the matched pattern
+# and the path as JSON, or nothing.
+if FOUND="$(printf '%s' "$INPUT" | python3 -c '
 import fnmatch, json, os, sys
-path, cfg = sys.argv[1], sys.argv[2]
-patterns = ["**/.env", "**/.env.*", "**/*.pem", "**/*.key", "**/*.p12", "**/*.keystore",
-            "**/id_rsa", "**/credentials.json",
-            "**/package-lock.json", "**/yarn.lock", "**/pnpm-lock.yaml", "**/bun.lockb"]
+d = json.load(sys.stdin)
+path = d.get("tool_input", {}).get("file_path", "") or ""
+cwd = d.get("cwd", "") or ""
+if not path:
+    raise SystemExit
+patterns = sys.argv[1].split()
 try:
-    extra = json.load(open(cfg)).get("protected_paths") or []
+    extra = json.load(open(os.path.join(cwd, ".claude", "harness.json"))).get("protected_paths") or []
     patterns += [p for p in extra if isinstance(p, str)]
 except Exception:
     pass
 base = os.path.basename(path)
-
-# Templates carry no secrets and are edited legitimately when config keys change.
 if any(base.endswith(sfx) for sfx in (".example", ".sample", ".template", ".dist")):
     raise SystemExit
-
 for pat in patterns:
     tail = pat[3:] if pat.startswith("**/") else pat
     if fnmatch.fnmatch(path, pat) or fnmatch.fnmatch(base, tail) or fnmatch.fnmatch(path, "*/" + tail):
-        print(pat); break
-PY2
-)"
+        print(json.dumps([pat, path])); break
+' "$BUILTIN" 2>/dev/null)"; then
+  [ -z "$FOUND" ] && exit 0
+  # Both values are JSON-escaped already; strip the array to two plain fields.
+  pat="$(json_unescape "$(printf '%s' "$FOUND" | sed -nE 's/^\["(([^"\\]|\\.)*)", .*/\1/p')")"
+  file="$(json_unescape "$(printf '%s' "$FOUND" | sed -nE 's/^\["([^"\\]|\\.)*", "(([^"\\]|\\.)*)"\]$/\2/p')")"
+  refuse_match "$file" "$pat"
 fi
 
-if [ -n "$MATCH" ]; then
-  deny "Refused: '$FILE' is protected (matches '$MATCH'). Secrets, lockfiles and project-listed paths are edited by the user, not the agent. Change it by hand, or adjust protected_paths in .claude/harness.json."
+# ---- backup mode: python3 is missing or broken ---------------------------------
+# Reads the raw JSON with json-lite and matches with shell globs, which treat *
+# and ** alike and let * cross a /, as Python's fnmatch does. It refuses too
+# much, never too little: input it cannot read is refused.
+FILE="$(json_unescape "$(json_first "$INPUT" file_path tool_input)")"
+CWD="$(json_unescape "$(json_first "$INPUT" cwd)")"
+if [ -z "$FILE" ]; then
+  if printf '%s' "$INPUT" | grep -Eq '"file_path"[[:space:]]*:[[:space:]]*"[^"]'; then
+    deny "Refused: python3 is missing, and Proof's write guard could not read this edit's file path in backup mode. Install python3 to restore the full check."
+  fi
+  exit 0
 fi
+base="${FILE##*/}"
+case "$base" in *.example|*.sample|*.template|*.dist) exit 0 ;; esac
+
+EXTRA=""
+if [ -n "$CWD" ] && [ -f "$CWD/.claude/harness.json" ]; then
+  cfg="$(tr '\n\r\t' '   ' < "$CWD/.claude/harness.json")"
+  if printf '%s' "$cfg" | grep -q '"protected_paths"'; then
+    arr="$(printf '%s' "$cfg" | sed -nE 's/.*"protected_paths"[[:space:]]*:[[:space:]]*\[((("([^"\\]|\\.)*")|[[:space:],])*)\].*/\1/p')"
+    if [ -z "$arr" ] && ! printf '%s' "$cfg" | grep -Eq '"protected_paths"[[:space:]]*:[[:space:]]*(\[[[:space:]]*\]|null)'; then
+      deny "Refused: python3 is missing, and Proof's write guard could not read protected_paths in .claude/harness.json in backup mode. Install python3 to restore the full check."
+    fi
+    EXTRA="$(printf '%s' "$arr" | grep -oE '"([^"\\]|\\.)*"' | sed -e 's/^"//' -e 's/"$//')"
+  fi
+fi
+
+set -f   # the patterns are globs for case, not for the filesystem
+nl='
+'
+for pat in $BUILTIN; do
+  tail="${pat#\*\*/}"
+  case "$FILE" in $pat|*/$tail) refuse_match "$FILE" "$pat" ;; esac
+  case "$base" in $tail) refuse_match "$FILE" "$pat" ;; esac
+done
+# Project patterns may contain spaces: one per line.
+while IFS= read -r pat; do
+  [ -n "$pat" ] || continue
+  pat="$(json_unescape "$pat")"
+  tail="${pat#\*\*/}"
+  case "$FILE" in $pat|*/$tail) refuse_match "$FILE" "$pat" ;; esac
+  case "$base" in $tail) refuse_match "$FILE" "$pat" ;; esac
+done <<EOF
+$EXTRA
+EOF
+set +f
 
 exit 0

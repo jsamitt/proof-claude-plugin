@@ -27,7 +27,7 @@ cat > "$PROJ/.claude/harness.json" <<'JSON'
 JSON
 
 # A PATH with the tools the guard needs, and no python3.
-for t in bash cat grep sed tr; do
+for t in bash cat grep sed tr awk; do
   p="$(command -v "$t")" && ln -s "$p" "$TMP/nopy/$t"
 done
 

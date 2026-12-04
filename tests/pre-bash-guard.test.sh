@@ -17,7 +17,7 @@ pass=0; fail=0
 
 # A PATH with the tools the guard needs, and no python3.
 NOPY="$(mktemp -d)"; trap 'rm -r "$NOPY"' EXIT
-for t in bash cat dirname grep sed tr git; do
+for t in bash cat dirname grep sed tr awk git; do
   p="$(command -v "$t")" && ln -s "$p" "$NOPY/$t"
 done
 

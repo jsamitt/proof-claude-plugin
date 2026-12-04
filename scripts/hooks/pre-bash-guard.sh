@@ -35,34 +35,28 @@ INPUT="$(cat)"
 
 # Decisions are written with printf, not python3: a refusal must still reach
 # Claude Code on a machine where python3 is missing or broken.
-_json_str() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr '\n\t\r' '   '; }
+. "${0%/*}/json-lite.sh" 2>/dev/null || {
+  printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Proof guard is incomplete (json-lite.sh missing). Reinstall Proof."}}'
+  exit 0
+}
 decide() {
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"%s","permissionDecisionReason":"%s"}}\n' \
-    "$1" "$(_json_str "$2")"
+    "$1" "$(json_str "$2")"
   exit 0
 }
 deny() { decide deny "$1"; }
 ask()  { decide ask "$1"; }
 
-# Backup mode: python3 is missing or broken. Read the command straight out of
-# the raw JSON and check it whole — commit messages are not set aside here, so
-# backup mode can refuse a command that only mentions a dangerous one. It
-# refuses too much, never too little. Regression cases run in both modes.
+# Backup mode: python3 is missing or broken. Take the first "command" inside
+# "tool_input" from the raw JSON and check it whole. Commit messages are not
+# set aside here, so backup mode can refuse a command that only mentions a
+# dangerous one. It refuses too much, never too little. Linear in size, so a
+# long heredoc does not run into the hook timeout. Cases run in both modes.
 raw_command() {
-  local one c
-  one="$(printf '%s' "$INPUT" | tr '\n\r' '  ')"
-  c="$(printf '%s' "$one" | sed -nE 's/.*"command"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p')"
-  [ -n "$c" ] || c="$one"   # unreadable input: check all of it
-  local soh bs q
-  soh="$(printf '\001')"; bs='\'; q='"'
-  # Quoted patterns: an unquoted backslash would act as an escape in the match.
-  c="${c//"$bs$bs"/$soh}"
-  c="${c//"$bs$q"/$q}"
-  c="${c//"${bs}n"/ ; }"
-  c="${c//"${bs}r"/ ; }"
-  c="${c//"${bs}t"/ }"
-  c="${c//"$bs/"//}"
-  printf '%s' "${c//$soh/$bs}"
+  local c
+  c="$(json_first "$INPUT" command tool_input)"
+  [ -n "$c" ] || c="$(printf '%s' "$INPUT" | tr '\n\r' '  ')"   # unreadable: check all of it
+  json_unescape "$c"
 }
 
 if CMD="$(printf '%s' "$INPUT" | python3 -c 'import json,sys
@@ -86,6 +80,8 @@ esac
 
 # Split on && || ; and newlines (not on |, so a pipe into a database tool stays
 # with what feeds it), drop the parts that only record text, rejoin the rest.
+norm="$CMD"
+if [ "$MODE" = full ]; then
 norm="$(printf '%s' "$CMD" | python3 -c '
 import re, sys
 keep = []
@@ -97,7 +93,7 @@ for part in re.split(r"&&|\|\||;|\n", sys.stdin.read()):
         continue
     keep.append(p)
 print(" ; ".join(keep))' 2>/dev/null)" || norm="$CMD"
-[ "$MODE" = backup ] && norm="$CMD"
+fi
 [ -z "$norm" ] && exit 0
 
 has() { printf '%s' "$norm" | grep -Eq "$1"; }
