@@ -287,9 +287,10 @@ refuse the test itself.
 as the change. `/proof-release` renames that section to the new version on a release branch
 and opens it as its own PR, then deploys once that is merged.
 **Why:** The base branch is protected, so a release cannot commit files at deploy time —
-an earlier `/proof-release` (then called `/proof-ship`) told itself to commit the version bump after deploying, which the
-push guard would have refused. And an entry written while the change is fresh says *why*;
-one reconstructed from commit messages at release time only says *what*.
+an earlier `/proof-release` (then called `/proof-ship`) told itself to commit the version
+bump after deploying, which the push guard would have refused. And an entry written while
+the change is fresh says *why*; one reconstructed from commit messages at release time only
+says *what*.
 
 ## 2026-09-24 — Bugs get their own path
 

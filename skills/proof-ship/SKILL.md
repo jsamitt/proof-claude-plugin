@@ -13,4 +13,4 @@ removed in a later one. It starts only when the user types it; never start it yo
 Tell the user, once and in one line: "`/proof-ship` is now `/proof-release` and will be
 removed in a later release. Running it now." Then read
 `${CLAUDE_PLUGIN_ROOT}/skills/proof-release/SKILL.md` and follow it with the same
-arguments. Where it says to run `/proof-release` again, say `/proof-release`.
+arguments.

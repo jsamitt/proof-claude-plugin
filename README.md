@@ -150,13 +150,17 @@ what in your project must not break, and a record that outlasts the session. Use
 
 | Claude Code built-in | What it does | Proof counterpart | When to use which |
 |---|---|---|---|
-| `/code-review` (also `/review`) | One background reviewer looks at the current diff, a PR, branch or path for correctness bugs, following your `CLAUDE.md`. `--fix` applies findings, `--comment` posts them on the PR | `/proof-review` | Proof's review checks the change against the issue's acceptance criteria and your declared risk areas, using three independent reviewers. Use it on any PR from `/proof-work` or `/proof-fix`. Use `/code-review` for a quick look at work that has no issue |
+| `/code-review` | One general reviewer looks at the current diff, a PR, branch or path for correctness bugs, following your `CLAUDE.md`. `--fix` applies findings, `--comment` posts them on the PR | `/proof-review` | Proof's review checks the change against the issue's acceptance criteria and your declared risk areas, using three independent reviewers. Use it on any PR from `/proof-work` or `/proof-fix`. Use `/code-review` for a quick look at work that has no issue |
 | `/verify` | Builds and runs the app to confirm a change does what it should, rather than falling back on tests | the `verify` step of `/proof-work` | `/proof-work` runs your `verify.steps` and leaves the manual checks to you. When the project can run (`commands.run` is set) and a check means seeing the change working, it suggests you type `/verify` |
 | `/ship` | Commits and pushes, opens a PR if there is none, reviews it, then watches it, fixing failing checks, conflicts and review comments until you merge | `/proof-work` and `/proof-fix` open the PR; `/proof-release` is something else entirely | Use `/ship` for work that has no Proof issue. `/proof-release` has nothing to do with `/ship`: it prepares a version, changelog and deploy |
 | `/steward` | The same PR watch as `/ship`, without the commit, PR and review step | Offered at the end of `/proof-work` and `/proof-fix` | Once Proof has opened the PR, type `/steward` to have it watched. Claude Code only lets you start it, so Proof can offer it but never starts it |
 
 **Do not run built-in `/ship` on a branch `/proof-work` already opened a PR for.** It would
 review the change a second time. Type `/steward` instead.
+
+**Renamed: `/proof-ship` is now `/proof-release`.** Typing `/proof-ship` still works for one
+release. Claude can no longer start it on its own, so a scheduled task or prompt that
+names `/proof-ship` must switch to `/proof-release` now.
 
 **What only Proof does:** turns an idea into specced, approved acceptance criteria; builds
 against those criteria and stops for decisions the plan did not cover; reviews against the

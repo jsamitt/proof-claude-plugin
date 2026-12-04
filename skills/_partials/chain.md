@@ -4,7 +4,7 @@ Every issue moves through the same sequence, and each skill knows where it sits:
 
 ```
 spec ─→ (handoff) ─→ work ─┐
-                           ├─→ review ─→ ship ─→ learn
+                           ├─→ review ─→ release ─→ learn
 fix  ──────────────────────┘
 ```
 
@@ -44,13 +44,13 @@ does not ask again what to work on.
 | `/proof-release` | **Capture learnings** — `/proof-learn` | Pick up a different issue · Pause |
 | `/proof-learn` | **Pick up the next issue** | Pause |
 
-Two things specific to shipping:
-
-- **Offering `/steward` is an option, never a step.** After `/proof-work` or `/proof-fix`
+**Offering `/steward` is an option, never a step.** After `/proof-work` or `/proof-fix`
   opens a PR, add "Watch the PR: type `/steward`" to the options. It is Claude Code's own
   command, only the user can start it, and it never merges. It does not replace
   `/proof-review`. Do not suggest built-in `/ship` on a branch that already has a PR: it
   would review the change a second time.
+
+Two things specific to releasing:
 
 - **Merging is the user's call.** After a clean review, say the PR needs merging on
   GitHub first, and offer to run `/proof-release` once they have. Never merge it yourself.
