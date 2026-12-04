@@ -4,24 +4,54 @@
 #   bash tests/pre-bash-guard.test.sh
 #
 # Each case is: expected result (DENY / ASK / PASS), a tab, then the command.
+# A result written FULL:BACKUP (e.g. PASS:DENY) differs in backup mode, where
+# python3 is missing and the guard checks the command whole: it may refuse
+# more there, never less.
 # The commands are only passed to the guard as text — nothing here runs them.
+# Every case runs twice: with python3, and with python3 hidden from the PATH.
 # Add a case whenever the guard gets a new rule or a new false alarm is found.
 # Must run on macOS's stock bash 3.2.
 
 GUARD="$(cd "$(dirname "$0")/.." && pwd)/scripts/hooks/pre-bash-guard.sh"
 pass=0; fail=0
 
-while IFS=$'\t' read -r want cmd; do
-  case "$want" in ''|\#*) continue ;; esac
-  out="$(python3 -c 'import json,sys; print(json.dumps({"tool_input":{"command":sys.argv[1]}}))' "$cmd" | bash "$GUARD")"
-  got=PASS
-  case "$out" in *'"deny"'*) got=DENY ;; *'"ask"'*) got=ASK ;; esac
-  if [ "$got" = "$want" ]; then
-    pass=$((pass+1))
-  else
-    fail=$((fail+1)); printf 'FAIL  want=%-4s got=%-4s  %s\n' "$want" "$got" "$cmd"
-  fi
-done <<'CASES'
+# A PATH with the tools the guard needs, and no python3.
+NOPY="$(mktemp -d)"; trap 'rm -r "$NOPY"' EXIT
+for t in bash cat dirname grep sed tr git; do
+  p="$(command -v "$t")" && ln -s "$p" "$NOPY/$t"
+done
+
+CASES="$(sed -n '/^# --- always refused/,/^CASES$/p' "$0" | sed '$d')"
+
+for mode in full backup; do
+  while IFS=$'\t' read -r want cmd; do
+    case "$want" in ''|\#*) continue ;; esac
+    case "$want" in
+      *:*) [ "$mode" = full ] && want="${want%%:*}" || want="${want##*:}" ;;
+    esac
+    json="$(python3 -c 'import json,sys; print(json.dumps({"tool_input":{"command":sys.argv[1]}}))' "$cmd")"
+    if [ "$mode" = full ]; then
+      out="$(printf '%s' "$json" | bash "$GUARD")"
+    else
+      out="$(printf '%s' "$json" | PATH="$NOPY" bash "$GUARD")"
+    fi
+    got=PASS
+    case "$out" in *'"deny"'*) got=DENY ;; *'"ask"'*) got=ASK ;; esac
+    if [ "$got" = "$want" ]; then
+      pass=$((pass+1))
+    else
+      fail=$((fail+1)); printf 'FAIL  %-6s want=%-4s got=%-4s  %s\n' "$mode" "$want" "$got" "$cmd"
+    fi
+  done <<EOF
+$CASES
+EOF
+done
+
+printf '%d passed, %d failed\n' "$pass" "$fail"
+[ "$fail" -eq 0 ] || exit 1
+exit 0
+
+: <<'CASES'
 # --- always refused
 DENY	rm -rf /
 DENY	rm -rf ~
@@ -69,10 +99,7 @@ PASS	psql -c "DELETE FROM sessions WHERE expires_at < now()"
 PASS	grep -rn "DROP TABLE" supabase/migrations/
 PASS	rg -i "truncate" web/src
 PASS	echo "truncate the title" | wc -c
-PASS	git commit -m "guard: refuse supabase db reset --linked"
-PASS	git commit -m "block git push origin main and DROP DATABASE"
-PASS	git log --grep "git reset --hard"
+PASS:DENY	git commit -m "guard: refuse supabase db reset --linked"
+PASS:DENY	git commit -m "block git push origin main and DROP DATABASE"
+PASS:DENY	git log --grep "git reset --hard"
 CASES
-
-printf '%d passed, %d failed\n' "$pass" "$fail"
-[ "$fail" -eq 0 ]

@@ -22,30 +22,57 @@
 # Also refuses a commit or push when the branch was moved under this session
 # (session-branch.sh check), before anything is set aside.
 #
+# Without python3 it runs in backup mode (see raw_command) instead of letting
+# everything through; hooks.json also sets onFailure: block, so a crash or
+# timeout refuses rather than allows.
+#
 # Must run on macOS's stock bash 3.2 — no mapfile, no associative arrays.
 # Regression cases: tests/pre-bash-guard.test.sh
 # ============================================================================
 set -uo pipefail
 
 INPUT="$(cat)"
-CMD="$(printf '%s' "$INPUT" | python3 -c 'import json,sys
-try: print(json.load(sys.stdin).get("tool_input",{}).get("command",""))
-except Exception: print("")' 2>/dev/null)"
+
+# Decisions are written with printf, not python3: a refusal must still reach
+# Claude Code on a machine where python3 is missing or broken.
+_json_str() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr '\n\t\r' '   '; }
+decide() {
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"%s","permissionDecisionReason":"%s"}}\n' \
+    "$1" "$(_json_str "$2")"
+  exit 0
+}
+deny() { decide deny "$1"; }
+ask()  { decide ask "$1"; }
+
+# Backup mode: python3 is missing or broken. Read the command straight out of
+# the raw JSON and check it whole — commit messages are not set aside here, so
+# backup mode can refuse a command that only mentions a dangerous one. It
+# refuses too much, never too little. Regression cases run in both modes.
+raw_command() {
+  local one c
+  one="$(printf '%s' "$INPUT" | tr '\n\r' '  ')"
+  c="$(printf '%s' "$one" | sed -nE 's/.*"command"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p')"
+  [ -n "$c" ] || c="$one"   # unreadable input: check all of it
+  local soh bs q
+  soh="$(printf '\001')"; bs='\'; q='"'
+  # Quoted patterns: an unquoted backslash would act as an escape in the match.
+  c="${c//"$bs$bs"/$soh}"
+  c="${c//"$bs$q"/$q}"
+  c="${c//"${bs}n"/ ; }"
+  c="${c//"${bs}r"/ ; }"
+  c="${c//"${bs}t"/ }"
+  c="${c//"$bs/"//}"
+  printf '%s' "${c//$soh/$bs}"
+}
+
+if CMD="$(printf '%s' "$INPUT" | python3 -c 'import json,sys
+print(json.load(sys.stdin).get("tool_input",{}).get("command",""))' 2>/dev/null)"; then
+  MODE=full
+else
+  MODE=backup
+  CMD="$(raw_command)"
+fi
 [ -z "$CMD" ] && exit 0
-
-deny() {
-  python3 -c 'import json,sys
-print(json.dumps({"hookSpecificOutput":{"hookEventName":"PreToolUse",
-  "permissionDecision":"deny","permissionDecisionReason":sys.argv[1]}}))' "$1"
-  exit 0
-}
-
-ask() {
-  python3 -c 'import json,sys
-print(json.dumps({"hookSpecificOutput":{"hookEventName":"PreToolUse",
-  "permissionDecision":"ask","permissionDecisionReason":sys.argv[1]}}))' "$1"
-  exit 0
-}
 
 # Branch moved under this session (another session, or a manual switch)?
 # Checked on the raw command, before git commit parts are set aside below —
@@ -69,7 +96,8 @@ for part in re.split(r"&&|\|\||;|\n", sys.stdin.read()):
     if re.match(r"git\s+(commit|log|show|diff|grep|tag|notes|blame)(\s|$)", p):
         continue
     keep.append(p)
-print(" ; ".join(keep))' 2>/dev/null)"
+print(" ; ".join(keep))' 2>/dev/null)" || norm="$CMD"
+[ "$MODE" = backup ] && norm="$CMD"
 [ -z "$norm" ] && exit 0
 
 has() { printf '%s' "$norm" | grep -Eq "$1"; }
