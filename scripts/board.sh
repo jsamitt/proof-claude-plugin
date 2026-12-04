@@ -36,6 +36,15 @@ print(d if not isinstance(d, (dict, list)) else json.dumps(d))
 board_enabled() { [ "$(_cfg board.enabled false)" = "True" ] || [ "$(_cfg board.enabled false)" = "true" ]; }
 
 # ---------------------------------------------------------------------------
+# Claude's cloud sessions reach GitHub through a proxy that refuses GraphQL,
+# and GitHub Projects (the board) exists only in GraphQL — as do `gh issue` and
+# `gh pr`. No token gets around it. Say exactly that, rather than a generic
+# "not authenticated", so a scheduled run can report the board as owed.
+# ---------------------------------------------------------------------------
+PROOF_BOARD_CLOUD_MSG="board: GitHub's board can't be reached from a Claude cloud session (GitHub's proxy there blocks it). Nothing is lost: the next /proof-plan or /proof-ship on your own computer catches the board up."
+_board_cloud_blocked() { printf '%s' "$1" | grep -q 'GraphQL is not available from Claude Code sessions'; }
+
+# ---------------------------------------------------------------------------
 # board_init — resolve PROOF_PROJECT_NUMBER / _ID / _OWNER / _FIELD
 # ---------------------------------------------------------------------------
 board_init() {
@@ -45,11 +54,17 @@ board_init() {
   local name; name="$(_cfg board.name)"
   [ -n "$name" ] || { echo "board: board.name not set in $PROOF_CFG" >&2; return 1; }
 
-  PROOF_PROJECT_OWNER="$(gh repo view --json owner -q '.owner.login' 2>/dev/null)"
-  [ -n "$PROOF_PROJECT_OWNER" ] || { echo "board: not a GitHub repo, or gh not authenticated" >&2; return 1; }
+  local err
+  err="$(mktemp)"
+  PROOF_PROJECT_OWNER="$(gh repo view --json owner -q '.owner.login' 2>"$err")"
+  if [ -z "$PROOF_PROJECT_OWNER" ]; then
+    if _board_cloud_blocked "$(cat "$err")"; then echo "$PROOF_BOARD_CLOUD_MSG" >&2
+    else echo "board: not a GitHub repo, or gh not authenticated" >&2; fi
+    rm -f "$err"; return 1
+  fi
 
   local match
-  match="$(gh project list --owner "$PROOF_PROJECT_OWNER" --format json 2>/dev/null \
+  match="$(gh project list --owner "$PROOF_PROJECT_OWNER" --format json 2>"$err" \
     | python3 -c '
 import json, sys
 name = sys.argv[1]
@@ -59,6 +74,11 @@ if len(hits) == 1:
 elif len(hits) > 1:
     sys.stderr.write("board: %d projects titled %r — rename so it is unique\n" % (len(hits), name))
 ' "$name" 2>&1)" || true
+
+  if _board_cloud_blocked "$(cat "$err")"; then
+    rm -f "$err"; echo "$PROOF_BOARD_CLOUD_MSG" >&2; return 1
+  fi
+  rm -f "$err"
 
   case "$match" in
     board:*) echo "$match" >&2; return 1 ;;
@@ -151,41 +171,73 @@ board_archive() {
 board_stage() { _cfg "board.stages.$1"; }
 
 # ---------------------------------------------------------------------------
-# board_reconcile — self-healing backstop for the In Review -> Shipped move.
+# board_reconcile — puts the board right after changes made elsewhere: a merge
+# on GitHub, or a cloud run that could not reach the board. Run by /proof-plan
+# and /proof-ship on the developer's computer. Reports each change on stderr.
 #
-# A merge happens on GitHub, outside any skill run, so the primary mover is the
-# project's "Pull request merged -> Shipped" built-in workflow (set up by
-# /proof-init). This sweeps anything that workflow missed — e.g. the workflow is
-# off, or a PR merged without a "Closes #n". Any item still at the in_review
-# stage whose issue is now closed as completed is moved to shipped. A close that
-# is "not planned" (duplicate / won't-do) is left alone for board_archive.
-# Safe to call from any board-touching skill; a no-op when nothing has merged.
+#   1. In Review -> Shipped for an issue closed as completed (the "Pull request
+#      merged" workflow's backstop: it may be off, or a PR merged without
+#      "Closes #n").
+#   2. Off the board: any issue closed without shipping (not planned or
+#      duplicate) still on it. GitHub's "Item closed" workflow files those
+#      under Shipped as if they were built; a cloud run cannot archive them.
+#   3. Onto the board: an open retro issue that is missing from it.
+#
+# Close reasons come back from gh in capitals (COMPLETED, NOT_PLANNED,
+# DUPLICATE); compare them that way. Only stage names from the config are set,
+# through board_set, which resolves each option's existing ID.
+# Safe to call from any board-touching skill; a no-op when nothing is owed.
 # ---------------------------------------------------------------------------
 board_reconcile() {
   [ -n "${PROOF_PROJECT_NUMBER:-}" ] || { echo "board: call board_init first" >&2; return 1; }
-  local in_review shipped
+  local in_review shipped repo items closed retro
   in_review="$(board_stage in_review)"; shipped="$(board_stage shipped)"
   [ -n "$in_review" ] && [ -n "$shipped" ] || { echo "board: in_review/shipped stage not configured" >&2; return 1; }
+  repo="$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)"
+  [ -n "$repo" ] || { echo "board: cannot tell which repository this is" >&2; return 1; }
 
-  gh project item-list "$PROOF_PROJECT_NUMBER" --owner "$PROOF_PROJECT_OWNER" \
-      --limit 500 --format json 2>/dev/null \
-    | python3 -c '
+  items="$(gh project item-list "$PROOF_PROJECT_NUMBER" --owner "$PROOF_PROJECT_OWNER" \
+      --limit 1000 --format json 2>/dev/null)" || { echo "board: cannot list board items" >&2; return 1; }
+  closed="$(gh issue list --state closed --limit 1000 --json number,stateReason \
+      -q '.[] | "\(.number) \(.stateReason // "")"' 2>/dev/null)" || { echo "board: cannot list closed issues" >&2; return 1; }
+
+  # item-id <tab> number <tab> status, for this repository's issues only
+  printf '%s' "$items" | python3 -c '
 import json, sys
-in_review = sys.argv[1]
+repo = sys.argv[1]
 for it in json.load(sys.stdin).get("items", []):
-    if it.get("status") != in_review:
+    c = it.get("content") or {}
+    if c.get("type") != "Issue" or not c.get("number"):
         continue
-    n = (it.get("content") or {}).get("number")
-    if n:
-        print(it["id"], n)
-' "$in_review" \
-    | while read -r iid num; do
-        state="$(gh issue view "$num" --json state,stateReason \
-                   -q '.state + "/" + (.stateReason // "")' 2>/dev/null)"
-        case "$state" in
-          CLOSED/*not_planned*) : ;;                     # non-ship close -> board_archive handles it
-          CLOSED/*) board_set "$iid" "$shipped" \
-                      && echo "board: #$num $in_review -> $shipped (PR merged)" >&2 ;;
-        esac
+    url = c.get("url") or ""
+    if repo and ("/" + repo + "/issues/") not in url:
+        continue
+    print("%s\t%s\t%s" % (it["id"], c["number"], it.get("status") or ""))
+' "$repo" | while IFS=$'\t' read -r iid num status; do
+      reason="$(printf '%s\n' "$closed" | awk -v n="$num" '$1 == n { print toupper($2); exit }')"
+      [ -n "$reason" ] || continue                       # still open
+      case "$reason" in
+        NOT_PLANNED|DUPLICATE)
+          board_archive "$iid" && echo "board: #$num off the board (closed as ${reason})" >&2 ;;
+        *)  # COMPLETED, or no reason given
+          [ "$status" = "$in_review" ] && board_set "$iid" "$shipped" \
+            && echo "board: #$num $in_review -> $shipped (PR merged)" >&2 ;;
+      esac
+    done
+
+  # Open retro issues missing from the board (a scheduled retro cannot add them).
+  retro=proof-retro   # Proof's own label, created by setup-board.sh
+  gh issue list --state open --label "$retro" --json number -q '.[].number' 2>/dev/null \
+    | while read -r num; do
+        printf '%s' "$items" | python3 -c '
+import json, sys
+n, repo = int(sys.argv[1]), sys.argv[2]
+for it in json.load(sys.stdin).get("items", []):
+    c = it.get("content") or {}
+    if c.get("number") == n and ("/" + repo + "/issues/") in (c.get("url") or ""):
+        raise SystemExit(1)
+' "$num" "$repo" || continue
+        board_item "$num" >/dev/null && echo "board: #$num added (open retro issue)" >&2
       done
+  return 0
 }
