@@ -313,8 +313,9 @@ no longer does anything."*, listing suggestions left unticked (not carried — t
 retro raises them again if they still matter) and any carried into *Waiting for you*,
 and close it. In an interactive run, then archive every closed retro still on the board,
 per `_partials/board.md`, if the board can be reached. An unattended run cannot reach it:
-its summary says the closed retro leaves the board on the next `/proof-plan` or
-`/proof-ship`, which archives it.
+the new retro issue ends with one line, *"Board not updated from the cloud: #{old} (closed
+retro) should come off the board. It catches up on your next `/proof-plan`."*, and the
+run's summary says the same. The next `/proof-plan` or `/proof-ship` archives it.
 
 ## Unattended mode (`--scheduled`)
 

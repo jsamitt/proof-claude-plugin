@@ -42,7 +42,12 @@ board_enabled() { [ "$(_cfg board.enabled false)" = "True" ] || [ "$(_cfg board.
 # "not authenticated", so a scheduled run can report the board as owed.
 # ---------------------------------------------------------------------------
 PROOF_BOARD_CLOUD_MSG="board: GitHub's board can't be reached from a Claude cloud session (GitHub's proxy there blocks it). Nothing is lost: the next /proof-plan or /proof-ship on your own computer catches the board up."
-_board_cloud_blocked() { printf '%s' "$1" | grep -q 'GraphQL is not available from Claude Code sessions'; }
+# The docs (cloud-environments, "GitHub proxy") give the refusal as a 403 whose message
+# starts "GitHub GraphQL is not available from Claude Code sessions". Matched loosely, in
+# case the wording shifts: GraphQL plus "Claude Code" or "not available".
+_board_cloud_blocked() {
+  printf '%s' "$1" | grep -qi 'graphql' && printf '%s' "$1" | grep -qiE 'claude code|not available'
+}
 
 # ---------------------------------------------------------------------------
 # board_init — resolve PROOF_PROJECT_NUMBER / _ID / _OWNER / _FIELD
@@ -56,8 +61,9 @@ board_init() {
 
   local err
   err="$(mktemp)"
-  PROOF_PROJECT_OWNER="$(gh repo view --json owner -q '.owner.login' 2>"$err")"
-  if [ -z "$PROOF_PROJECT_OWNER" ]; then
+  PROOF_REPO="$(gh repo view --json nameWithOwner -q '.nameWithOwner' 2>"$err")"
+  PROOF_PROJECT_OWNER="${PROOF_REPO%%/*}"
+  if [ -z "$PROOF_REPO" ]; then
     if _board_cloud_blocked "$(cat "$err")"; then echo "$PROOF_BOARD_CLOUD_MSG" >&2
     else echo "board: not a GitHub repo, or gh not authenticated" >&2; fi
     rm -f "$err"; return 1
@@ -84,11 +90,16 @@ elif len(hits) > 1:
     board:*) echo "$match" >&2; return 1 ;;
     "") echo "board: no project titled '$name' — run scripts/setup-board.sh" >&2; return 1 ;;
   esac
+  # Anything but "<number> <id>" is an error gh or python printed (a missing
+  # read:project scope, say): never carry it on as a project number.
+  case "${match%% *}" in
+    ''|*[!0-9]*) echo "board: cannot list projects for $PROOF_PROJECT_OWNER — check gh auth status (needs the project scope)" >&2; return 1 ;;
+  esac
 
   PROOF_PROJECT_NUMBER="${match%% *}"
   PROOF_PROJECT_ID="${match##* }"
   PROOF_FIELD="$(_cfg board.field Status)"
-  export PROOF_PROJECT_OWNER PROOF_PROJECT_NUMBER PROOF_PROJECT_ID PROOF_FIELD
+  export PROOF_REPO PROOF_PROJECT_OWNER PROOF_PROJECT_NUMBER PROOF_PROJECT_ID PROOF_FIELD
 }
 
 # ---------------------------------------------------------------------------
@@ -99,13 +110,16 @@ board_item() {
   [ -n "${PROOF_PROJECT_NUMBER:-}" ] || { echo "board: call board_init first" >&2; return 1; }
 
   id="$(gh project item-list "$PROOF_PROJECT_NUMBER" --owner "$PROOF_PROJECT_OWNER" \
-        --limit 500 --format json 2>/dev/null \
+        --limit 1000 --format json 2>/dev/null \
     | python3 -c '
 import json, sys
+n, repo = int(sys.argv[1]), sys.argv[2]
 for i in json.load(sys.stdin).get("items", []):
-    if (i.get("content") or {}).get("number") == int(sys.argv[1]):
+    c = i.get("content") or {}
+    # A board can hold issues from several repositories: match this repository.
+    if c.get("number") == n and (not repo or ("/" + repo + "/issues/") in (c.get("url") or "")):
         print(i["id"]); break
-' "$n" 2>/dev/null)"
+' "$n" "${PROOF_REPO:-}" 2>/dev/null)"
 
   if [ -z "$id" ]; then
     local url
@@ -191,45 +205,58 @@ board_stage() { _cfg "board.stages.$1"; }
 # ---------------------------------------------------------------------------
 board_reconcile() {
   [ -n "${PROOF_PROJECT_NUMBER:-}" ] || { echo "board: call board_init first" >&2; return 1; }
-  local in_review shipped repo items closed retro closed_retros
+  local in_review shipped repo items closed retro closed_retros fails undo n
   in_review="$(board_stage in_review)"; shipped="$(board_stage shipped)"
   [ -n "$in_review" ] && [ -n "$shipped" ] || { echo "board: in_review/shipped stage not configured" >&2; return 1; }
-  repo="$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)"
+  repo="${PROOF_REPO:-}"
+  [ -n "$repo" ] || repo="$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)"
   [ -n "$repo" ] || { echo "board: cannot tell which repository this is" >&2; return 1; }
+  retro=proof-retro   # Proof's own label, created by setup-board.sh
 
   items="$(gh project item-list "$PROOF_PROJECT_NUMBER" --owner "$PROOF_PROJECT_OWNER" \
       --limit 1000 --format json 2>/dev/null)" || { echo "board: cannot list board items" >&2; return 1; }
+  # A close with no recorded reason (older issues) counts as completed.
   closed="$(gh issue list --state closed --limit 1000 --json number,stateReason \
-      -q '.[] | "\(.number) \(.stateReason // "")"' 2>/dev/null)" || { echo "board: cannot list closed issues" >&2; return 1; }
-  retro=proof-retro   # Proof's own label, created by setup-board.sh
-  # Closed retros come off the board too: they record a look back, not shipped work.
-  closed_retros=" $(gh issue list --state closed --label "$retro" --limit 1000 --json number \
-      -q '.[].number' 2>/dev/null | tr '\n' ' ')"
+      -q '.[] | "\(.number) \(.stateReason // "COMPLETED")"' 2>/dev/null)" \
+    || { echo "board: cannot list closed issues" >&2; return 1; }
+  closed_retros="$(gh issue list --state closed --label "$retro" --limit 1000 --json number \
+      -q '.[].number' 2>/dev/null)" || { echo "board: cannot list closed retros" >&2; return 1; }
+  closed_retros=" $(printf '%s' "$closed_retros" | tr '\n' ' ') "
+  n="$(printf '%s\n' "$closed" | grep -c .)"
+  [ "$n" -ge 1000 ] && echo "board: 1000+ closed issues; only the newest 1000 were checked" >&2
 
-  # item-id <tab> number <tab> status, for this repository's issues only
+  # Loops run in pipeline subshells: failures are counted in a file.
+  fails="$(mktemp)"
+  undo="gh project item-archive $PROOF_PROJECT_NUMBER --owner $PROOF_PROJECT_OWNER --undo --id"
+
+  # item-id <tab> number <tab> stage, for this repository's issues only. gh keys
+  # each field by its name in lower case, so read the configured field.
   printf '%s' "$items" | python3 -c '
 import json, sys
-repo = sys.argv[1]
+repo, field = sys.argv[1], sys.argv[2].lower()
 for it in json.load(sys.stdin).get("items", []):
     c = it.get("content") or {}
     if c.get("type") != "Issue" or not c.get("number"):
         continue
-    url = c.get("url") or ""
-    if repo and ("/" + repo + "/issues/") not in url:
+    if ("/" + repo + "/issues/") not in (c.get("url") or ""):
         continue
-    print("%s\t%s\t%s" % (it["id"], c["number"], it.get("status") or ""))
-' "$repo" | while IFS=$'\t' read -r iid num status; do
-      reason="$(printf '%s\n' "$closed" | awk -v n="$num" '$1 == n { print toupper($2); exit }')"
+    print("%s\t%s\t%s" % (it["id"], c["number"], it.get(field) or ""))
+' "$repo" "${PROOF_FIELD:-Status}" | while IFS=$'\t' read -r iid num status; do
+      reason="$(printf '%s\n' "$closed" | awk -v n="$num" '$1 == n { r = toupper($2); print (r == "" ? "COMPLETED" : r); exit }')"
       [ -n "$reason" ] || continue                       # still open
       case "$closed_retros" in *" $num "*) reason=RETRO ;; esac
+      # Worded outside the case: bash 3.2 misparses $(...) inside a case branch.
+      why="$(printf '%s' "$reason" | tr 'A-Z_' 'a-z ')"
       case "$reason" in
-        RETRO)
-          board_archive "$iid" && echo "board: #$num off the board (closed retro)" >&2 ;;
-        NOT_PLANNED|DUPLICATE)
-          board_archive "$iid" && echo "board: #$num off the board (closed as ${reason})" >&2 ;;
-        *)  # COMPLETED, or no reason given
-          [ "$status" = "$in_review" ] && board_set "$iid" "$shipped" \
-            && echo "board: #$num $in_review -> $shipped (PR merged)" >&2 ;;
+        RETRO|NOT_PLANNED|DUPLICATE)
+          if board_archive "$iid"; then
+            echo "board: #$num off the board (closed: $why) — undo: $undo $iid" >&2
+          else echo x >> "$fails"; fi ;;
+        *)  # COMPLETED
+          if [ "$status" = "$in_review" ]; then
+            if board_set "$iid" "$shipped"; then echo "board: #$num $in_review -> $shipped (PR merged)" >&2
+            else echo x >> "$fails"; fi
+          fi ;;
       esac
     done
 
@@ -244,7 +271,14 @@ for it in json.load(sys.stdin).get("items", []):
     if c.get("number") == n and ("/" + repo + "/issues/") in (c.get("url") or ""):
         raise SystemExit(1)
 ' "$num" "$repo" || continue
-        board_item "$num" >/dev/null && echo "board: #$num added (open retro issue)" >&2
+        if board_item "$num" >/dev/null; then echo "board: #$num added (open retro issue)" >&2
+        else echo x >> "$fails"; fi
       done
+
+  n="$(grep -c . "$fails")"; rm -f "$fails"
+  if [ "$n" -gt 0 ]; then
+    echo "board: $n change(s) could not be applied; the board is still behind — run /proof-plan again" >&2
+    return 1
+  fi
   return 0
 }

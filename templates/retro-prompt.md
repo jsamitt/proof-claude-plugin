@@ -1,4 +1,4 @@
-Proof retro routine for the GitHub repository {owner}/{repo}. The repository owner is {owner}. Write all dates in the {timezone} time zone.
+Proof retro scheduled task for the GitHub repository {owner}/{repo}. The repository owner is {owner}. Write all dates in the {timezone} time zone.
 
 1. Make sure these two repositories are available in this session. Attach any that are missing with the add_repo tool, then clone them: {owner}/{repo} (the project) and jsamitt/proof-claude-plugin (the Proof harness).
 
