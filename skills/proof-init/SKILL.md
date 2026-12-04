@@ -46,6 +46,9 @@ confirm in a word. Cover, in order:
    Then, with those risks in view, ask whether builds should ever run below a given
    model (`models.builder_min`: `haiku`, `sonnet`, `opus`, or no floor). Suggest
    `sonnet` when the risks include money, auth or data loss; otherwise no floor.
+   Then ask which model the reviewers should run on (`models.review`: `haiku`, `sonnet`,
+   `opus`, `fable`, or the default). Suggest `opus` when the risks include money, auth or
+   data loss; otherwise the default (Sonnet), which is cheaper and enough for most diffs.
 5. **Goals** — two to four things the project is trying to achieve right now, in plain
    words (*"Pass App Store review"*, *"Grow Pro sign-ups"*). Every priority rating will
    name the goal it serves, so these are worth a minute. Skip if the user has none yet;
@@ -295,7 +298,8 @@ If yes:
      Without both it runs, reports success, and does nothing
    - **Trigger:** Schedule → **Weekly**. If only Daily is offered, Daily works too: each
      run checks whether a retro is due and stops if not, so the extra runs are short
-   - **Model:** Sonnet, if the page offers a choice — the retro's own tier
+   - **Model:** Sonnet, if the page offers a choice. A scheduled run starts a fresh
+     session, so a smaller model costs no cache, and the retro reads more than it judges
    - **Connectors:** keep GitHub if listed; remove the rest
    - **Create**, then **Run now**
 5. **Confirm it worked by its output.** After **Run now**, either a **Proof retro:** issue

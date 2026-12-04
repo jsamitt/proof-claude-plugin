@@ -230,31 +230,45 @@ so out loud. Proof never guesses a command from the file tree.
   text for the people who use the app
 - **Docs stay true.** Before each PR, `/proof-work` checks whether the change made the
   project's docs wrong, and fixes the facts in the same PR
-- **Each command runs on a model suited to it**, and the build runs on one you choose.
-  See *Models* below
+- **Commands stay on your session's model** and think harder only where it pays; the
+  reviewers and the build run on cheaper models you can choose. See *Models* below
 - **Plain language by default.** Everything you read leads with what changes for users,
   then cost, then risk, then technical detail — plain on top, exact underneath
 
 ## Models
 
-Each command names a model in its frontmatter, so running it switches to that model:
+**Commands run on your session's model.** None of them switches model when it starts.
+The prompt cache belongs to the model that wrote it, so switching partway through a
+session re-pays for caching the whole conversation, and Proof's commands mostly run
+partway through one. A short command on a cheaper model late in a session can cost more
+than staying put. Run the sessions where you spec and plan on Opus (Claude Code's
+default) or Fable; on a smaller model, specs and plans are written on it too.
 
-| Model | Commands | Why |
+Instead of switching model, a command sets how hard the model thinks (`effort`) where a
+step needs more or less than usual:
+
+| Effort | Commands | Why |
 |---|---|---|
-| **Opus** | `/proof-spec`, `/proof-plan`, `/proof-work`, `/proof-fix` | Judgment: what to build, in what order, and how. Planning and root causes |
-| **Sonnet** | `/proof-review`, `/proof-design`, `/proof-retro`, `/proof-handoff`, `/proof-learn`, `/proof-init` | Careful reading and writing against rules the project already set |
-| **Haiku** | `/proof-release` | Running the project's own release steps in order |
+| **high** | `/proof-spec`, `/proof-plan`, `/proof-work`, `/proof-fix` | Judgement: what to build, in what order, and how. Planning and root causes |
+| **low** | `/proof-release` | Running the project's own release steps in order |
+| your own | every other command | Careful reading and writing against rules the project already set; your setting is enough |
 
-**A command's model covers its first reply only.** Claude Code applies a skill's model
-for the rest of the turn; once you send your next message, the session's own model takes
-over. Commands that run start to finish — `/proof-release`, most of `/proof-learn` — stay on
-their model throughout. In a conversation such as `/proof-spec`, only the first reply
-uses it. If your session is on Opus, nothing goes wrong; the later replies cost what
-they cost today.
+A command's effort covers its first reply; after your next message, your own level
+returns. It replaces your level rather than raising it, so if you normally run at
+`xhigh` or `max`, that first reply runs at `high`.
+
+**Cheaper models are used where they cost no cache:** in agents, which start with a
+fresh context.
+
+- **The reviewers** run on Sonnet, the breaker at `high` effort. Set `models.review` in
+  the config (`haiku`, `sonnet`, `opus` or `fable`) to run all of them on another model,
+  such as Opus for a project with payments
+- **The builder** runs on a model you pick for each issue (below)
+
+`haiku` means Haiku 5.5 on the Anthropic API, and Haiku 4.5 on every other provider.
 
 **The build is where most of the cost is**, so `/proof-work` and `/proof-fix` let you
-choose. The plan (or proposed fix) is made on Opus — its first reply; revisions, and
-everything after you approve, run on your session's model — and ends with a line like:
+choose. The plan (or proposed fix) ends with a line like:
 
 > **Recommended builder: Sonnet** — 3 files, no declared risk areas, lint and build will
 > catch slips. Reply `approve` to use it, `approve, opus` (or `haiku`) to pick another,
@@ -264,17 +278,18 @@ everything after you approve, run on your session's model — and ends with a li
   investigation, spans more than five files, or carries an unsure item that is hard to
   undo. **Haiku** only for small copy or config changes with verification to catch
   slips. **Sonnet** otherwise. A P1, or a design with three or more states, raises the
-  pick a tier
+  pick a tier. **Fable** is never recommended; name it (`approve, fable`) for the hardest
+  builds, such as a major refactor
 - The build runs in the `proof-builder` agent on that model. Its step-by-step work is in
   its own transcript; the main session reports when it is done or needs you, and passes
   its questions to you
-- The main session runs `verify.steps` itself, so you see the real output. If a builder
-  that is not Opus still fails after two fix attempts, an Opus builder takes over without
+- The main session runs `verify.steps` itself, so you see the real output. If a Haiku or
+  Sonnet builder still fails after two fix attempts, an Opus builder takes over without
   stopping, and the PR says so
 - Approve however you like — "yes", "looks good" and `approve` all take the
   recommendation; name a model to pick another. `approve, here` builds in the main
-  session on the session's model, as before. Under `--guided`, the build always runs
-  here
+  session on the session's model, which keeps its cache. Under `--guided`, the build
+  always runs here
 - `models.builder_min` in the config sets a floor on the **recommendation**: a project
   with payments can make sure Haiku is never suggested for its code. It is not a lock —
   you can still name a lower model when you approve, and you'll be told it is below the

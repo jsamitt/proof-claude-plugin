@@ -11,7 +11,7 @@ Takes a ready issue to an open PR. **One pause: the plan.** After you approve it
 runs to a PR without stopping to ask — that is the deal, and it is what makes the
 harness usable rather than a checklist you abandon.
 
-The plan is made on Opus. The build runs on the model you pick when you approve —
+The plan is made on your session's model, at high effort. The build runs on the model you pick when you approve —
 recommended in the plan — or in this session if you say so. See `_partials/builder.md`.
 
 ```

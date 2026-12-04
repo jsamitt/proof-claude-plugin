@@ -7,6 +7,30 @@ Read this before changing the plugin's manifest, hooks or setup.
 
 ---
 
+## 2026-12-04 — Commands stay on the session's model; effort and agents do the tuning  ([#35](https://github.com/jsamitt/proof-claude-plugin/issues/35))
+
+**Decision:** Every skill says `model: inherit`. A step that needs more or less thinking
+than usual sets `effort` instead: `high` for spec, plan, work and fix, `low` for release.
+Every other skill sets none, so the user's own level holds. Cheaper models are used only
+in agents, which start with a fresh context: the reviewers on Sonnet (the breaker at
+`high`), overridable per project with `models.review`, and the builder on the model
+picked at approval. Fable can be picked as the builder but is never recommended, and
+escalation stops at Opus.
+**Why:** The prompt cache belongs to the model that wrote it, so a command that switches
+model partway through a session re-pays for caching the whole conversation. #12 measured
+it: `/proof-learn` on Sonnet late in an Opus session cost more than Opus would have. The
+Nov 2026 model guide says the same, and says to try effort before changing model.
+**Rejected:** Retuning the fixed per-command tiers to the new lineup (keeps paying the
+cache cost on every short command). Per-command model overrides in `harness.json`: not
+possible, because a skill's frontmatter is fixed in the plugin and only an agent takes a
+model when it is spawned.
+**Gotcha:** A skill's `effort` replaces the session's level for that turn rather than
+raising it, so a user at `xhigh` or `max` gets `high` on the first reply of a judgement
+command. `CLAUDE_CODE_EFFORT_LEVEL` overrides it.
+**Gotcha:** `CLAUDE_CODE_SUBAGENT_MODEL` does not override an agent's frontmatter model;
+only `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` does. A model passed when spawning an agent
+overrides both.
+
 ## 2026-12-04 — Proof owns the judgement and borrows Claude Code's mechanics
 
 **Decision:** Proof owns what Claude Code's built-ins cannot know: specs and acceptance
@@ -74,6 +98,8 @@ same change. The first version of this gate lived only in `/proof-spec`, and rev
 ---
 
 ## 2026-10-12 — Model tiers last one turn; the build runs on a model the developer picks
+
+> **Amended 2026-12-04** by [Commands stay on the session's model](#2026-12-04--commands-stay-on-the-sessions-model-effort-and-agents-do-the-tuning) ([#35](https://github.com/jsamitt/proof-claude-plugin/issues/35)): skills no longer name a model; the builder choice, verification and escalation below still stand.
 
 **Decision:** Each skill names a model in its frontmatter. `/proof-work` and `/proof-fix`
 plan on Opus, recommend a builder model, and build in the `proof-builder` agent on the

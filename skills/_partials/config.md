@@ -27,6 +27,7 @@ Read the file and keep these in mind for the rest of the run:
 | `review.lenses` | Which reviewers run |
 | `review.risk_focus` | The project's actual risk areas — the risk reviewer's brief |
 | `models.builder_min` | The lowest model `/proof-work` and `/proof-fix` recommend for the build: `haiku`, `sonnet` or `opus`. Missing or `null` = no floor; any other value is ignored with a warning. A floor on the recommendation, not a lock — the developer can still pick lower at approval. See `_partials/builder.md` |
+| `models.review` | The model every reviewer runs on: `haiku`, `sonnet`, `opus` or `fable`. Missing or `null` = each review agent's own model (Sonnet). Any other value is ignored with a one-line warning. Commands themselves always run on the session's model; only agents can be given another one |
 | `goals` | What the project is trying to achieve now. Value ratings name the goal they serve. Empty = rate on merits, never invent goals |
 | `ship.changelog` / `ship.store_notes` | The changelog file, and whether to draft app-store release notes. See `_partials/changelog.md` |
 | `design.*` | Token module, reference URL (a Claude Design System link enables designing on a canvas in `/proof-spec`), platform and house rules. Unset = no design system; say so rather than inventing one |
