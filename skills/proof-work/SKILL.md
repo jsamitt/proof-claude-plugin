@@ -1,7 +1,8 @@
 ---
 name: proof-work
 description: Use when building a specced GitHub issue end to end — plans, pauses once for approval, then implements, verifies, records learnings, opens a PR and updates the board without further interruption. Part of every issue
-model: opus
+model: inherit
+effort: high
 ---
 
 # Work
@@ -10,7 +11,7 @@ Takes a ready issue to an open PR. **One pause: the plan.** After you approve it
 runs to a PR without stopping to ask — that is the deal, and it is what makes the
 harness usable rather than a checklist you abandon.
 
-The plan is made on Opus. The build runs on the model you pick when you approve —
+The plan is made on your session's model, at high effort. The build runs on the model you pick when you approve —
 recommended in the plan — or in this session if you say so. See `_partials/builder.md`.
 
 ```
@@ -136,7 +137,7 @@ comment each time — so anyone can pick up exactly where this left off:
 ### ⏸ Checkpoint — {date}
 
 **Branch:** `{branch}`
-**Builder:** {opus | sonnet | haiku | here} · fix attempts {n}/2 — per `_partials/builder.md`
+**Builder:** {opus | sonnet | haiku | fable | here} · fix attempts {n}/2 — per `_partials/builder.md`
 **Plan:** {link to the `### 📋 Approved plan` comment}
 **Done:** {criteria finished, one line each}
 **Next:** {the very next step, concrete enough to start on cold}

@@ -1,7 +1,7 @@
 ---
 name: proof-review
 description: Use when a pull request or working diff needs review — runs three independent reviewers (correctness, adversarial breaker, project risk) in parallel and posts consolidated findings. Part of every issue
-model: sonnet
+model: inherit
 ---
 
 # Review
@@ -38,6 +38,14 @@ Pass each: the diff, the user stories and acceptance criteria, relevant docs, an
 context — `review.risk_focus` verbatim to the risk reviewer, the whole `design` block to
 the design reviewer, plus the issue's `## Design` section and the path to its frozen copy
 when there is one (`_partials/design-record.md`). Reviewers read and report. **They never edit.**
+
+**Which model.** Read `models.review` with surrounding space removed and in lower case,
+so `"Opus "` counts as `opus`. If it is then `haiku`, `sonnet`, `opus` or `fable`, pass
+it as the model of every reviewer you spawn: it overrides the agents' own Sonnet.
+Missing or `null`: pass no model. Any other value: pass no model, and say in the review
+summary, not only mid-run, that `models.review` is not a model and the reviewers ran on
+Sonnet, so a project that asked for stronger review sees that it did not get it. Never pass the session's model by
+default; the reviewers start with a fresh context, so a smaller model costs no cache.
 
 **Skip the `design` lens when the diff has no UI.** It is also worth running with no
 design system wired, but expect a thinner review — it will say so itself and fall back
