@@ -12,11 +12,13 @@
 set -uo pipefail
 
 INPUT="$(cat)"
-read -r CWD ACTIVE < <(printf '%s' "$INPUT" | python3 -c 'import json,sys
+# One value per line, so a folder with a space in its name stays whole.
+{ IFS= read -r ACTIVE; IFS= read -r CWD; } < <(printf '%s' "$INPUT" | python3 -c 'import json,sys
 try:
     d=json.load(sys.stdin)
-    print(d.get("cwd","") or "-", str(d.get("stop_hook_active", False)))
-except Exception: print("- False")' 2>/dev/null)
+    print(str(d.get("stop_hook_active", False)))
+    print((d.get("cwd","") or "-").replace("\n", " "))
+except Exception: print("False"); print("-")' 2>/dev/null)
 
 [ "$ACTIVE" = "True" ] && exit 0
 [ "$CWD" = "-" ] && exit 0
