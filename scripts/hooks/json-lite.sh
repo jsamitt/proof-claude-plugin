@@ -15,6 +15,9 @@
 # macOS's bash 3.2). Must run on bash 3.2 and BSD sed.
 # ============================================================================
 
+# Byte-oriented: an invalid UTF-8 byte must not make tr or sed give up.
+export LC_ALL=C
+
 # Escape for a JSON string: backslash, quote, and every control character
 # (mapped to a space; a raw one makes the whole decision unparseable).
 json_str() {
@@ -66,8 +69,9 @@ json_unescape() {
   # An escaped backslash is parked as \001 first, so "\\u0041" stays literal.
   out="$(printf '%s' "$1" | sed -e 's/\\\\/'"$soh"'/g' -e 's/\\"/"/g' -e 's#\\/#/#g' \
       -e 's/\\[nrtbf]/ /g')"
+  local dec
   case "$out" in
-    *'\u'*) out="$(printf '%s' "$out" | sed -f <(_json_u_script))" ;;
+    *'\u'*) dec="$(printf '%s' "$out" | sed -f <(_json_u_script))" && out="$dec" ;;  # on failure keep the text undecoded
   esac
   printf '%s' "$out" | tr '\001' '\\'
 }

@@ -17,7 +17,8 @@ INPUT="$(cat)"
 
 # Refusals are written with printf, not python3: a refusal must still reach
 # Claude Code on a machine where python3 is missing or broken.
-. "${0%/*}/json-lite.sh" 2>/dev/null || {
+HERE="${0%/*}"; [ "$HERE" = "$0" ] && HERE=.   # run by bare name from its own folder
+. "$HERE/json-lite.sh" 2>/dev/null || {
   printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Proof guard is incomplete (json-lite.sh missing). Reinstall Proof."}}'
   exit 0
 }
@@ -73,7 +74,9 @@ fi
 FILE="$(json_unescape "$(json_first "$INPUT" file_path tool_input)")"
 CWD="$(json_unescape "$(json_first "$INPUT" cwd)")"
 if [ -z "$FILE" ]; then
-  if printf '%s' "$INPUT" | grep -Eq '"file_path"[[:space:]]*:[[:space:]]*"[^"]'; then
+  # A file_path we can see but not read, or a key written with \u escapes
+  # (which this reader does not decode in key names), is refused.
+  if printf '%s' "$INPUT" | grep -Eq '"file_path"[[:space:]]*:[[:space:]]*"[^"]|"[^"]*\\u00[0-9a-fA-F]{2}[^"]*"[[:space:]]*:'; then
     deny "Refused: python3 is missing, and Proof's write guard could not read this edit's file path in backup mode. Install python3 to restore the full check."
   fi
   exit 0

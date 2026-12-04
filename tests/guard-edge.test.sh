@@ -60,6 +60,17 @@ check "$B" "$WG" DENY 'backspace in path'     '{"tool_input":{"file_path":"/x/\b
 check "$B" "$WG" DENY 'form feed in path'     '{"tool_input":{"file_path":"/x/\f/.env"},"cwd":"/tmp"}'
 check "$B" "$WG" DENY 'backslash in path'     '{"tool_input":{"file_path":"/x/a\\b/.env"},"cwd":"/tmp"}'
 
+# --- round 2: input that can't be read is refused, never waved through
+check backup "$WG" DENY 'escaped key name file'""'u005fpath' '{"tool_input":{"file\u005fpath":"/x/.env"},"cwd":"/tmp"}'
+inv="$(printf '{"tool_input":{"command":"echo \377\376 ; %s %s"}}' "$D" "$H")"
+for m in $B; do
+  out="$(printf '%s' "$inv" | LC_ALL=en_US.UTF-8 PATH="$([ $m = backup ] && echo "$TMP/nopy" || echo "$PATH")" "$BASH" "$BG")"
+  if [ "$(verdict "$out")" = DENY ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL  $m invalid UTF-8 byte: $(verdict "$out")"; fi
+done
+# --- run by bare name from the guards' own folder: still checks, no "incomplete" refusal
+out="$(cd "$ROOT/scripts/hooks" && printf '%s' '{"tool_input":{"command":"ls"}}' | bash pre-bash-guard.sh)"
+if [ -z "$out" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL  bare-name run: $out"; fi
+
 # --- a long everyday command finishes well inside the 10-second hook timeout
 big="$(python3 -c 'import json; print(json.dumps({"tool_input":{"command":"cat <<X > notes.txt\n" + "line with \"quotes\" and \\ backslash\n"*1500 + "X"}}))')"
 for m in $B; do

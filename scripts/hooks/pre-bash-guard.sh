@@ -35,7 +35,8 @@ INPUT="$(cat)"
 
 # Decisions are written with printf, not python3: a refusal must still reach
 # Claude Code on a machine where python3 is missing or broken.
-. "${0%/*}/json-lite.sh" 2>/dev/null || {
+HERE="${0%/*}"; [ "$HERE" = "$0" ] && HERE=.   # run by bare name from its own folder
+. "$HERE/json-lite.sh" 2>/dev/null || {
   printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Proof guard is incomplete (json-lite.sh missing). Reinstall Proof."}}'
   exit 0
 }
@@ -65,6 +66,10 @@ print(json.load(sys.stdin).get("tool_input",{}).get("command",""))' 2>/dev/null)
 else
   MODE=backup
   CMD="$(raw_command)"
+  # Input that came in but could not be read is refused, never waved through.
+  if [ -z "$CMD" ] && printf '%s' "$INPUT" | grep -q '[^[:space:]]'; then
+    deny "Refused: python3 is missing, and Proof's bash guard could not read this command in backup mode. Install python3 to restore the full check."
+  fi
 fi
 [ -z "$CMD" ] && exit 0
 
@@ -73,7 +78,7 @@ fi
 # a commit is exactly what this protects. See session-branch.sh.
 case "$CMD" in
   *git*)
-    moved="$(printf '%s' "$INPUT" | bash "$(dirname "$0")/session-branch.sh" check 2>/dev/null)"
+    moved="$(printf '%s' "$INPUT" | bash "$HERE/session-branch.sh" check 2>/dev/null)"
     [ -n "$moved" ] && deny "$moved"
     ;;
 esac
