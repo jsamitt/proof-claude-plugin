@@ -8,9 +8,10 @@
 #     skill runs;
 #   - an unquoted description containing ": " is a YAML error, and the skill then
 #     loads with empty frontmatter and is never offered.
-# This test checks both, pins each skill to its tier (see README, "Models"), and
-# requires the builder to say `model: inherit`, because the skill that spawns it
-# passes the model.
+# This test checks both. It also requires every skill to say `model: inherit` (commands
+# stay on the session's model, so the prompt cache survives; see README, "Models"),
+# pins each skill's and agent's `effort`, checks effort values, and requires the
+# builder to say `model: inherit`, because the skill that spawns it passes the model.
 #
 # The fixtures at the bottom prove the checker itself: each one is a small file with
 # the result it must produce. Add one whenever the parser is fooled.
@@ -50,13 +51,29 @@ fm_raw() {
   printf '%s\n' "$1" | awk -v key="$2" 'index($0, key ":") == 1 { v = substr($0, length(key) + 2); sub(/^[ \t]+/, "", v); print v; exit }'
 }
 
-expected_tier() {
+# The effort each skill and agent sets. "none" means it sets no effort, so the user's
+# own level holds. Unknown names fail, so a new skill or agent gets a line here.
+expected_effort() {
   case "$1" in
-    proof-spec|proof-plan|proof-work|proof-fix) echo opus ;;
-    proof-review|proof-design|proof-retro|proof-handoff|proof-learn|proof-init) echo sonnet ;;
-    proof-release|proof-ship) echo haiku ;;
+    proof-spec|proof-plan|proof-work|proof-fix) echo high ;;
+    proof-release|proof-ship) echo low ;;
+    proof-review|proof-design|proof-retro|proof-handoff|proof-learn|proof-init) echo none ;;
+    proof-review-breaker) echo high ;;
+    proof-builder|proof-review-correctness|proof-review-risk|proof-review-design) echo none ;;
     *) echo "" ;;
   esac
+}
+
+# check_effort NAME VALUE — prints a reason, or nothing when it is right.
+check_effort() {
+  case "$2" in
+    ''|low|medium|high|xhigh|max) ;;
+    *) echo "effort: $2 is not low, medium, high, xhigh or max"; return ;;
+  esac
+  want="$(expected_effort "$1")"
+  [ -n "$want" ] || { echo "no effort listed for $1 in this test"; return; }
+  if [ "$want" = none ] && [ -n "$2" ]; then echo "effort: $2, expected no effort (the user's own setting holds)"; return; fi
+  if [ "$want" != none ] && [ "$2" != "$want" ]; then echo "effort: ${2:-none}, expected effort: $want"; return; fi
 }
 
 # check_file FILE KIND NAME — KIND is skill or agent. Prints "OK" or the reason it fails.
@@ -79,24 +96,21 @@ check_file() {
   model="$(fm_value "$fm" model)"
   if [ "$kind" = skill ]; then
     case "$model" in
-      opus|sonnet|haiku) ;;
+      inherit) ;;
       '') echo "no model"; return ;;
-      *) echo "model: $model is not opus, sonnet or haiku"; return ;;
+      *) echo "model: $model, expected inherit (commands stay on the session's model)"; return ;;
     esac
-    want="$(expected_tier "$name")"
-    if [ -n "$want" ] && [ "$model" != "$want" ]; then
-      echo "model: $model, expected $want"; return
-    fi
-    [ -n "$want" ] || { echo "no tier listed for $name in this test"; return; }
   else
     case "$model" in
-      ''|opus|sonnet|haiku|inherit) ;;
-      *) echo "model: $model is not opus, sonnet, haiku or inherit"; return ;;
+      ''|opus|sonnet|haiku|fable|inherit) ;;
+      *) echo "model: $model is not opus, sonnet, haiku, fable or inherit"; return ;;
     esac
     if [ "$name" = proof-builder ] && [ "$model" != inherit ]; then
       echo "proof-builder must be model: inherit"; return
     fi
   fi
+  why="$(check_effort "$name" "$(fm_value "$fm" effort)")"
+  [ -n "$why" ] && { echo "$why"; return; }
   echo OK
 }
 
@@ -139,52 +153,87 @@ fx OK skill proof-spec "plain" <<'X'
 ---
 name: proof-spec
 description: Use when turning an idea into something buildable
-model: opus
+model: inherit
+effort: high
 ---
 X
-printf -- '---\r\nname: proof-spec\r\ndescription: Builds things\r\nmodel: opus\r\n---\r\n' > "$TMP/crlf.md"
+printf -- '---\r\nname: proof-spec\r\ndescription: Builds things\r\nmodel: inherit\r\neffort: high\r\n---\r\n' > "$TMP/crlf.md"
 expect OK "$TMP/crlf.md" skill proof-spec "fixture: CRLF line endings"
-printf '\357\273\277---\nname: proof-spec\ndescription: Builds things\nmodel: opus\n---\n' > "$TMP/bom.md"
+printf '\357\273\277---\nname: proof-spec\ndescription: Builds things\nmodel: inherit\neffort: high\n---\n' > "$TMP/bom.md"
 expect OK "$TMP/bom.md" skill proof-spec "fixture: byte-order mark"
 fx OK skill proof-spec "quoted model" <<'X'
 ---
 name: proof-spec
 description: Builds things
-model: "opus"
+model: "inherit"
+effort: "high"
 ---
 X
 fx OK skill proof-spec "trailing space and comment" <<'X'
 ---
 name: proof-spec
 description: Builds things
-model: opus   # tier
+model: inherit   # session model
+effort: high   # judgement
 ---
 X
 fx OK skill proof-learn "quoted description with ': '" <<'X'
 ---
 name: proof-learn
 description: "Owns what the project knows: records a lesson"
-model: sonnet
+model: inherit
 ---
 X
-fx "is not opus" skill proof-release "typo" <<'X'
+fx "expected inherit" skill proof-release "typo" <<'X'
 ---
 name: proof-release
 description: Ships things
 model: haikuu
 ---
 X
-fx "expected opus" skill proof-spec "wrong tier" <<'X'
+fx "expected inherit" skill proof-spec "a skill pinned to a model" <<'X'
 ---
 name: proof-spec
 description: Builds things
-model: haiku
+model: opus
+effort: high
 ---
 X
-fx "is not opus" skill proof-spec "inherit on a skill" <<'X'
+fx "expected effort: high" skill proof-spec "judgement skill without its effort" <<'X'
 ---
 name: proof-spec
 description: Builds things
+model: inherit
+---
+X
+fx "expected effort: low" skill proof-release "release at the wrong effort" <<'X'
+---
+name: proof-release
+description: Releases things
+model: inherit
+effort: high
+---
+X
+fx "expected no effort" skill proof-learn "effort where the user's setting should hold" <<'X'
+---
+name: proof-learn
+description: Records lessons
+model: inherit
+effort: medium
+---
+X
+fx "is not low, medium" skill proof-spec "effort typo" <<'X'
+---
+name: proof-spec
+description: Builds things
+model: inherit
+effort: hgh
+---
+X
+fx "no effort listed" skill proof-new "a new skill not in this test" <<'X'
+---
+name: proof-new
+description: Does a new thing
 model: inherit
 ---
 X
@@ -208,7 +257,7 @@ description: Owns what the project knows: records a lesson
 model: opus
 ---
 X
-fx "is not opus" skill proof-spec "model: OK must not pass" <<'X'
+fx "expected inherit" skill proof-spec "model: OK must not pass" <<'X'
 ---
 name: proof-spec
 description: Builds things
@@ -239,6 +288,35 @@ model: sonnet
 X
 printf -- '---\r\nname: proof-x\r\ndescription: Reviews\r\nmodel: bogus\r\n---\r\n' > "$TMP/agent-crlf.md"
 expect "is not opus" "$TMP/agent-crlf.md" agent proof-x "fixture: agent, CRLF, bad model"
+fx OK agent proof-review-correctness "agent on fable" <<'X'
+---
+name: proof-review-correctness
+description: Reviews
+model: fable
+---
+X
+fx "is not opus" agent proof-review-risk "agent model typo" <<'X'
+---
+name: proof-review-risk
+description: Reviews
+model: fabel
+---
+X
+fx "expected effort: high" agent proof-review-breaker "breaker without its effort" <<'X'
+---
+name: proof-review-breaker
+description: Breaks things
+model: sonnet
+---
+X
+fx "is not low, medium" agent proof-review-breaker "agent effort typo" <<'X'
+---
+name: proof-review-breaker
+description: Breaks things
+model: sonnet
+effort: maximum
+---
+X
 fx "must be model: inherit" agent proof-builder "builder pinned" <<'X'
 ---
 name: proof-builder
