@@ -84,7 +84,7 @@ already-merged issues may still be sitting at In Review:
 
 ```bash
 source "${CLAUDE_PLUGIN_ROOT}/scripts/board.sh"
-board_init && board_reconcile    # In Review → Shipped for anything already merged
+board_init && board_reconcile    # merged → Shipped; closed-not-shipped and closed retros off; owed cloud changes caught up
 ```
 
 Then set Board → `shipped` for everything in this release, and comment the release, with

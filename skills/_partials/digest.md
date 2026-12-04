@@ -69,8 +69,16 @@ Rules:
    - `rate` / `rerate` — set the new P-label, remove any other P-label, update the
      Priority table in the issue body, and add a dated line saying what changed and why.
    - `close:*` — comment first with the reason and a link to what replaced it, then
-     close. A closed issue with no explanation is a dead end for anyone who finds it later.
-     Then take it off the board per `_partials/board.md`, if the board can be reached.
+     close **with a close reason**: *duplicate* for `dup`, *not planned* for `superseded`
+     and `stale`. A closed issue with no explanation is a dead end for anyone who finds it
+     later, and the reason is what tells `board_reconcile` the issue did not ship. In a
+     cloud run (`gh issue close` is blocked there):
+     `gh api -X PATCH repos/{owner}/{repo}/issues/{n} -f state=closed -f state_reason=not_planned`
+     (`state_reason=duplicate` for `dup`; if the API refuses it, use `not_planned`). A close
+     without a reason is recorded as completed, and its card would be filed under Shipped.
+     Then take it off the board per `_partials/board.md`. If the board cannot be reached
+     (a cloud run), list it in the digest's *Board not updated* line instead; the next
+     `/proof-plan` or `/proof-ship` on the developer's computer archives it.
    - `decision:*` — gather **all** ticked decisions into **one** branch and **one** pull
      request adding them to `learnings.file`. Never push to the base branch; the user
      merges the PR. Applied means "PR opened", not "recorded" — say so.

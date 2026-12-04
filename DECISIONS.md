@@ -336,6 +336,13 @@ read or post anything, and still reported a green, successful run. It was only c
 checking for the digest.
 **Gotcha:** A green run status means "did not crash", never "did the job". Always confirm
 a routine by its output.
+**Amended 2026-12-04 (#37):** Routines are now called *scheduled tasks*, and `/schedule`
+sets one up for the repository it is run from. The page is still the route, now because it
+is where both repositories (the project and Proof) and the connectors are chosen up front;
+the prompt also attaches a missing repository itself. Not verified: whether `/schedule`
+can attach a second repository. Cloud runs also cannot reach the board at all (GitHub's
+proxy blocks GraphQL), so they report owed board changes and `board_reconcile` catches up
+locally.
 
 ## 2026-09-24 — "Command not found" is not a failing test
 

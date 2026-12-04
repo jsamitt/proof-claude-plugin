@@ -79,8 +79,9 @@ approvals** (GitHub won't let you approve your own, so requiring one locks you o
 required checks only for CI that actually runs. Proof's own guard already refuses pushes
 to main, but only from Claude Code on your computer; this covers everywhere else.
 
-Run it on your computer rather than in a cloud session: creating the board and labels
-needs GitHub's command-line tool, which cloud sessions do not have.
+Run it on your computer rather than in a cloud session. Cloud sessions have GitHub's
+command-line tool, but GitHub's proxy there blocks GitHub Projects (the board) and the
+`gh issue` and `gh pr` commands, so the board can't be created or updated from one.
 
 ### Updating
 
@@ -318,7 +319,7 @@ guards are shell scripts. To use it with another assistant, such as Codex or Gem
 it this repo and ask it to turn the skills into its own commands and instruction files,
 and the guards into its own hooks, if it has them. Two parts won't carry over: the Claude
 Design routes in `/proof-spec`, `/proof-handoff` and `/proof-design`, and the nightly
-digest and monthly retro, which run as Claude Code routines.
+digest and monthly retro, which run as Claude Code scheduled tasks.
 
 ## The nightly digest
 
@@ -328,17 +329,22 @@ your phone; they are applied that night, or immediately if you run `/proof-plan`
 days post nothing. The nightly run proposes and applies what you ticked; it never
 decides anything itself.
 
-`/proof-init` sets it up and walks you through it. Two things to know:
+`/proof-init` sets it up and walks you through it. Three things to know:
 
-- **Create the routine on the Routines page (claude.ai/code/routines), with both the
-  project repository and this one attached.** Claude's scheduling tools cannot attach
-  repositories, and a routine without them runs, reports success, and does nothing.
+- **Create the scheduled task on the web page (Scheduled tasks on claude.ai/code; they
+  were called routines until recently), with both the project repository and this one
+  attached.** The page is where you choose both repositories and the connectors up
+  front. `/schedule` sets a task up for the repository you run it from, and a task
+  without the Proof repository runs, reports success, and does nothing.
 - **A green run status only means it did not crash.** Confirm it worked by the digest
   appearing on the project's Proof digest issue.
+- **The board can lag by a day.** The nightly run is in the cloud, where the board can't
+  be reached. When it owes a board change (an issue it closed is still on the board), the
+  digest says so in one line, and your next `/proof-plan` or `/proof-ship` puts it right.
 
 ## The monthly retro
 
-Optionally, a second routine runs `/proof-retro` for you. It checks once a week and posts
+Optionally, a second scheduled task runs `/proof-retro` for you. It checks once a week and posts
 a retro about once a month, as a new **Proof retro: {month}** issue on your board, with up
 to three suggested changes to tick. Each weekly check applies what you have ticked:
 config changes arrive as one pull request for you to merge, and habit changes are marked
@@ -350,11 +356,11 @@ nothing closed or merged post nothing. It is separate from the nightly digest an
 changes nothing about it.
 
 It only acts on retro issues opened by you: the repository owner, or the account the
-routine runs as. On a public repository anyone can open an issue titled "Proof retro",
-and the routine runs as you, so it ignores those.
+scheduled task runs as. On a public repository anyone can open an issue titled "Proof
+retro", and the task runs as you, so it ignores those.
 
 `/proof-init` sets it up, and `/proof-retro` offers to when you run it yourself. The same
-two rules as the digest apply: create it on the Routines page with both repositories,
+rules as the digest apply: create it on the web page with both repositories,
 and confirm it by its output (a retro issue, or a one-line "nothing due"), not by a green
 run. GitHub does not notify you about issues from your own account, so the retro shows
 up on your board and issue list, not as a notification.
@@ -405,7 +411,7 @@ agents/            the four reviewers, and the builder
 hooks/             hooks.json
 scripts/           board.sh, setup-board.sh, hooks/
 templates/         harness.json (per-project config), nightly-prompt.md and retro-prompt.md
-                   (routine prompts)
+                   (scheduled-task prompts)
 tests/             regression cases for the guards, and a check on skill models
 DECISIONS.md       why Proof is built the way it is, and the traps found along the way
 ```
