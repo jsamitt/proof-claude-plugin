@@ -20,7 +20,7 @@ try:
     print((d.get("cwd","") or "-").replace("\n", " "))
 except Exception: print("False"); print("-")' 2>/dev/null)
 
-[ "$ACTIVE" = "True" ] && exit 0
+case "$ACTIVE" in True|true|1) exit 0 ;; esac   # never trap a session in a stop loop
 [ "$CWD" = "-" ] && exit 0
 
 CFG="$CWD/.claude/harness.json"
