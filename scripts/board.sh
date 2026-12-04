@@ -41,7 +41,7 @@ board_enabled() { [ "$(_cfg board.enabled false)" = "True" ] || [ "$(_cfg board.
 # `gh pr`. No token gets around it. Say exactly that, rather than a generic
 # "not authenticated", so a scheduled run can report the board as owed.
 # ---------------------------------------------------------------------------
-PROOF_BOARD_CLOUD_MSG="board: GitHub's board can't be reached from a Claude cloud session (GitHub's proxy there blocks it). Nothing is lost: the next /proof-plan or /proof-ship on your own computer catches the board up."
+PROOF_BOARD_CLOUD_MSG="board: GitHub's board can't be reached from a Claude cloud session (GitHub's proxy there blocks it). Nothing is lost: the next /proof-plan or /proof-release on your own computer catches the board up."
 # The docs (cloud-environments, "GitHub proxy") give the refusal as a 403 whose message
 # starts "GitHub GraphQL is not available from Claude Code sessions". Matched loosely, in
 # case the wording shifts: GraphQL plus "Claude Code" or "not available".
@@ -187,7 +187,7 @@ board_stage() { _cfg "board.stages.$1"; }
 # ---------------------------------------------------------------------------
 # board_reconcile — puts the board right after changes made elsewhere: a merge
 # on GitHub, or a cloud run that could not reach the board. Run by /proof-plan
-# and /proof-ship on the developer's computer. Reports each change on stderr.
+# and /proof-release on the developer's computer. Reports each change on stderr.
 #
 #   1. In Review -> Shipped for an issue closed as completed (the "Pull request
 #      merged" workflow's backstop: it may be off, or a PR merged without

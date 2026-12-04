@@ -54,7 +54,7 @@ expected_tier() {
   case "$1" in
     proof-spec|proof-plan|proof-work|proof-fix) echo opus ;;
     proof-review|proof-design|proof-retro|proof-handoff|proof-learn|proof-init) echo sonnet ;;
-    proof-ship) echo haiku ;;
+    proof-release|proof-ship) echo haiku ;;
     *) echo "" ;;
   esac
 }
@@ -124,9 +124,12 @@ for f in "$ROOT"/agents/*.md; do
   expect OK "$f" agent "$n" "${f#$ROOT/}"
 done
 [ -f "$ROOT/agents/proof-builder.md" ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL  agents/proof-builder.md is missing"; }
-for n in proof-spec proof-plan proof-work proof-fix proof-review proof-design proof-retro proof-handoff proof-learn proof-init proof-ship; do
+for n in proof-spec proof-plan proof-work proof-fix proof-review proof-design proof-retro proof-handoff proof-learn proof-init proof-release proof-ship; do
   [ -f "$ROOT/skills/$n/SKILL.md" ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL  skills/$n/SKILL.md is missing (it has a tier in this test)"; }
 done
+# The /proof-ship alias starts only when the user types it.
+grep -q '^disable-model-invocation: true$' "$ROOT/skills/proof-ship/SKILL.md" && pass=$((pass+1)) \
+  || { fail=$((fail+1)); echo "FAIL  skills/proof-ship/SKILL.md must set disable-model-invocation: true"; }
 
 # --- fixtures: the checker must catch these, and must not trip on these
 fx() {  # fx WANT KIND NAME LABEL — file body on stdin
@@ -164,9 +167,9 @@ description: "Owns what the project knows: records a lesson"
 model: sonnet
 ---
 X
-fx "is not opus" skill proof-ship "typo" <<'X'
+fx "is not opus" skill proof-release "typo" <<'X'
 ---
-name: proof-ship
+name: proof-release
 description: Ships things
 model: haikuu
 ---

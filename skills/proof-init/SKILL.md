@@ -140,7 +140,7 @@ confirmation.
    category present.
 3. **`ACTION NEEDED (pr-merged-workflow)` and `DECIDE (item-closed-workflow)`** — the two
    built-in close/merge workflows, handled **oppositely**. The board's **Shipped** stage
-   means *merged to the default branch* (board.md: "PR merged → shipped"); `/proof-ship`
+   means *merged to the default branch* (board.md: "PR merged → shipped"); `/proof-release`
    is the separate release of already-merged work. So:
    - **"Pull request merged" → keep it ON, targeting the shipped stage.** A merge happens
      on GitHub, **outside any skill run**, so this workflow is the only thing that moves a
@@ -151,7 +151,7 @@ confirmation.
      shipped stage → Save and turn on. On a board this script set up, the renamed
      Done→Shipped option keeps an already-on workflow pointing at Shipped; the API can't
      read the target, so ask the user to confirm it reads the shipped stage. Treat
-     `board_reconcile` (run by `/proof-ship` and `/proof-plan`) as the skill-side
+     `board_reconcile` (run by `/proof-release` and `/proof-plan`) as the skill-side
      backstop, not a replacement — it only sweeps on the next skill run, not at merge.
    - **"Item closed" → offer to remove it.** It fires on *every* close — duplicates and
      not-planned included — which is why `board_archive` exists to undo it. Remove it with

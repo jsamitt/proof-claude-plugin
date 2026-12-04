@@ -119,7 +119,7 @@ the same issue, pick up a different issue, or pause. Nothing moves on unasked.
 
 ```
 spec ─→ (handoff) ─→ work ─┐
-                           ├─→ review ─→ ship ─→ learn
+                           ├─→ review ─→ release ─→ learn
 fix  ──────────────────────┘
 ```
 
@@ -133,7 +133,7 @@ designed in another tool.
 | `/proof-work <issue>` | Plan, with a recommended builder model → *you approve* (and pick the model) → build, verify, keep docs true, PR. Pauses again only for a decision the plan did not anticipate. Resumes from its checkpoint if interrupted |
 | `/proof-fix "<symptom>"` | For bugs: reproduce → root cause, proven → *you approve* the fix and its builder model → fix with a test that fails before and passes after → PR |
 | `/proof-review [pr]` | Reviewers on the diff: correctness, breaker, project risk, and design where there is UI |
-| `/proof-ship` | Prepare the release (version, changelog, app-store notes) as a PR; once merged, run the preflight and deploy steps in order, halting on failure |
+| `/proof-release` | Prepare the release (version, changelog, app-store notes) as a PR; once merged, run the preflight and deploy steps in order, halting on failure. Formerly `/proof-ship`, which still works for one release and says so |
 | `/proof-learn` | **What the project knows.** Sweep the session for lessons about the product and code; search, promote and prune the decisions file. The last step of every issue, and offered whenever you pause, since only the session that had the conversation can sweep it |
 
 **When a situation calls for it** — not part of every issue:
@@ -144,6 +144,31 @@ designed in another tool.
 | `/proof-plan` | What to work on next, in what order; re-check stale priorities; optional cleanup. Applies anything you ticked in the digest first |
 | `/proof-retro` | **How the work goes.** Monthly or after a release: shipped against plan, where work waited, estimates against reality, what keeps breaking, how often lessons repeated, whether goals moved. Posted as a *Proof retro* issue with at most three process changes to tick. Can run by itself; see *The monthly retro* |
 | `/proof-design` | Establish a design system, wire it so the other skills obey it, or report drift |
+
+## Proof and Claude Code's built-in commands
+
+Claude Code now ships its own `/code-review`, `/verify`, `/ship` and `/steward`. They do
+the mechanics well. Proof adds the judgement around them: what the change was meant to do,
+what in your project must not break, and a record that outlasts the session. Use both.
+
+| Claude Code built-in | What it does | Proof counterpart | When to use which |
+|---|---|---|---|
+| `/code-review` | One general reviewer looks at the current diff, a PR, branch or path for correctness bugs, following your `CLAUDE.md`. `--fix` applies findings, `--comment` posts them on the PR | `/proof-review` | Proof's review checks the change against the issue's acceptance criteria and your declared risk areas, using three independent reviewers. Use it on any PR from `/proof-work` or `/proof-fix`. Use `/code-review` for a quick look at work that has no issue |
+| `/verify` | Builds and runs the app to confirm a change does what it should, rather than falling back on tests | the `verify` step of `/proof-work` | `/proof-work` runs your `verify.steps` and leaves the manual checks to you. When the project can run (`commands.run` is set) and a check means seeing the change working, it suggests you type `/verify` |
+| `/ship` | Commits and pushes, opens a PR if there is none, reviews it, then watches it, fixing failing checks, conflicts and review comments until you merge | `/proof-work` and `/proof-fix` open the PR; `/proof-release` is something else entirely | Use `/ship` for work that has no Proof issue. `/proof-release` has nothing to do with `/ship`: it prepares a version, changelog and deploy |
+| `/steward` | The same PR watch as `/ship`, without the commit, PR and review step | Offered at the end of `/proof-work` and `/proof-fix` | Once Proof has opened the PR, type `/steward` to have it watched. Claude Code only lets you start it, so Proof can offer it but never starts it |
+
+**Do not run built-in `/ship` on a branch `/proof-work` already opened a PR for.** It would
+review the change a second time. Type `/steward` instead.
+
+**Renamed: `/proof-ship` is now `/proof-release`.** Typing `/proof-ship` still works for one
+release. Claude can no longer start it on its own, so a scheduled task or prompt that
+names `/proof-ship` must switch to `/proof-release` now.
+
+**What only Proof does:** turns an idea into specced, approved acceptance criteria; builds
+against those criteria and stops for decisions the plan did not cover; reviews against the
+criteria and your project's own risk areas; keeps the board and the decisions file up to
+date; and prepares a release (version, changelog, deploy). The built-ins know none of that.
 
 ## The one rule
 
@@ -201,7 +226,7 @@ so out loud. Proof never guesses a command from the file tree.
   now; every value rating names the goal it serves, and `/proof-plan` flags work that
   serves none — and goals nobody is working on
 - **The changelog** gets a line with each change, in the same PR, while the reason is
-  fresh. `/proof-ship` turns those into the release, and drafts app-store "What's New"
+  fresh. `/proof-release` turns those into the release, and drafts app-store "What's New"
   text for the people who use the app
 - **Docs stay true.** Before each PR, `/proof-work` checks whether the change made the
   project's docs wrong, and fixes the facts in the same PR
@@ -218,11 +243,11 @@ Each command names a model in its frontmatter, so running it switches to that mo
 |---|---|---|
 | **Opus** | `/proof-spec`, `/proof-plan`, `/proof-work`, `/proof-fix` | Judgment: what to build, in what order, and how. Planning and root causes |
 | **Sonnet** | `/proof-review`, `/proof-design`, `/proof-retro`, `/proof-handoff`, `/proof-learn`, `/proof-init` | Careful reading and writing against rules the project already set |
-| **Haiku** | `/proof-ship` | Running the project's own release steps in order |
+| **Haiku** | `/proof-release` | Running the project's own release steps in order |
 
 **A command's model covers its first reply only.** Claude Code applies a skill's model
 for the rest of the turn; once you send your next message, the session's own model takes
-over. Commands that run start to finish — `/proof-ship`, most of `/proof-learn` — stay on
+over. Commands that run start to finish — `/proof-release`, most of `/proof-learn` — stay on
 their model throughout. In a conversation such as `/proof-spec`, only the first reply
 uses it. If your session is on Opus, nothing goes wrong; the later replies cost what
 they cost today.
@@ -306,7 +331,7 @@ through.
 Proof is built for one person, but it should stretch to two or three. This is untested,
 so treat it as a starting point. A PM and an engineer could split the steps: the PM runs
 `/proof-spec` and `/proof-learn`; the engineer runs `/proof-work`, `/proof-review` and
-`/proof-ship`. The board, the issue comments and the decisions file become the shared
+`/proof-release`. The board, the issue comments and the decisions file become the shared
 memory between them, since all of them live in the repo or on GitHub. The main addition is
 a human review alongside the reviewer agents before anything merges. Proof already leaves
 merging to a person, so this is a change of habit, not of the plugin.
@@ -340,7 +365,7 @@ decides anything itself.
   appearing on the project's Proof digest issue.
 - **The board can lag by a day.** The nightly run is in the cloud, where the board can't
   be reached. When it owes a board change (an issue it closed is still on the board), the
-  digest says so in one line, and your next `/proof-plan` or `/proof-ship` puts it right.
+  digest says so in one line, and your next `/proof-plan` or `/proof-release` puts it right.
 
 ## The monthly retro
 
@@ -406,7 +431,7 @@ then it guards nothing.
 
 ```
 .claude-plugin/    plugin.json, marketplace.json
-skills/            the eleven commands, plus _partials/ shared by them
+skills/            the eleven commands and the `proof-ship` alias, plus _partials/ shared by them
 agents/            the four reviewers, and the builder
 hooks/             hooks.json
 scripts/           board.sh, setup-board.sh, hooks/
