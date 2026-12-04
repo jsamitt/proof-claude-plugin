@@ -7,6 +7,36 @@ Read this before changing the plugin's manifest, hooks or setup.
 
 ---
 
+## 2026-12-04 — Every close gives a reason; the board reads it  ([#37](https://github.com/jsamitt/proof-claude-plugin/issues/37))
+
+**Decision:** Anything that closes an issue sets a reason: completed, not planned or
+duplicate. In a cloud session that is `gh api -X PATCH repos/{owner}/{repo}/issues/{n}
+-f state=closed -f state_reason=not_planned` (or `duplicate`). `board_reconcile` moves
+completed issues to Shipped and takes the rest off the board; a missing reason counts as
+completed.
+**Why:** A ticked close from the cloud digest set no reason, so reconcile would have shown
+dropped work as shipped. And `gh` prints reasons in capitals (`NOT_PLANNED`), so a
+lowercase match never fired and closed-as-not-planned issues stayed on the board.
+
+## 2026-12-04 — Without python3 the guards still check, and refuse what they can't read  ([#36](https://github.com/jsamitt/proof-claude-plugin/issues/36))
+
+**Decision:** Both guards have a plain-shell backup mode for when python3 is missing or
+fails. It applies the same rules more crudely and refuses any input it cannot fully read:
+a failed decode, invalid bytes, an escaped key name. The hooks set `onFailure: block`.
+**Why:** Without python3 the guards allowed everything without a word, and even a matched
+rule's refusal needed python3 to be sent.
+**Amends:** [The guard judges what runs](#2026-09-24--the-guard-judges-what-runs-not-what-is-mentioned).
+Backup mode cannot split a command into parts, so it checks the whole text and may refuse
+a commit message that mentions a dangerous command. A false refusal is the price of
+having no python3.
+**Rejected:** Blocking all work until python3 is installed, which stops every session on
+that machine.
+**Gotcha:** `onFailure` needs Claude Code v2.1.295+; older versions accept the field and
+ignore it.
+**Gotcha:** `\uXXXX` written by a Claude Code tool call can land in a file already
+decoded. Check fixture bytes with `od -c`, and make every new guard test fail without its
+fix.
+
 ## 2026-12-04 — Proof owns the judgement and borrows Claude Code's mechanics
 
 **Decision:** Proof owns what Claude Code's built-ins cannot know: specs and acceptance
@@ -328,6 +358,11 @@ labels never got created. `stop-verify.sh` died the same way, so a project that 
 on `verify.on_stop` got **no verification at all, silently**.
 **Gotcha:** Check with `/bin/bash -n` *and* a real run under `/bin/bash`. Syntax
 checking passes while `mapfile` still fails at runtime.
+**Gotcha (2026-12-04, [#36](https://github.com/jsamitt/proof-claude-plugin/issues/36), [#37](https://github.com/jsamitt/proof-claude-plugin/issues/37)):** `${var//pat/…}` and `${s#*pat}` are
+quadratic in bash 3.2. In a hook with a timeout and `onFailure: block`, slow means refused
+(a 23KB command took 11 seconds); use sed, tr or awk for anything that grows with input.
+An apostrophe in a comment inside a single-quoted `python3 -c '…'` block ends the quote,
+and bash reports the error lines away from it.
 
 ## 2026-09-24 — Declare nothing in the manifest that lives in a standard folder
 
