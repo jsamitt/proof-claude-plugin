@@ -10,11 +10,13 @@
 set -uo pipefail
 
 INPUT="$(cat)"
-read -r TRANSCRIPT CWD < <(printf '%s' "$INPUT" | python3 -c 'import json,sys
+# One value per line, so paths with spaces stay whole.
+{ IFS= read -r TRANSCRIPT; IFS= read -r CWD; } < <(printf '%s' "$INPUT" | python3 -c 'import json,sys
 try:
     d=json.load(sys.stdin)
-    print(d.get("transcript_path","") or "-", d.get("cwd","") or "-")
-except Exception: print("- -")' 2>/dev/null)
+    print((d.get("transcript_path","") or "-").replace("\n", " "))
+    print((d.get("cwd","") or "-").replace("\n", " "))
+except Exception: print("-"); print("-")' 2>/dev/null)
 
 [ "$TRANSCRIPT" = "-" ] || [ ! -f "$TRANSCRIPT" ] && exit 0
 [ "$CWD" = "-" ] && exit 0
@@ -24,5 +26,7 @@ mkdir -p "$DEST" 2>/dev/null || exit 0
 cp "$TRANSCRIPT" "$DEST/$(date +%Y%m%d-%H%M%S)-$(basename "$TRANSCRIPT")" 2>/dev/null || true
 
 # Keep the last 20 archives; this is a safety net, not a data store.
-ls -1t "$DEST"/*.jsonl 2>/dev/null | tail -n +21 | xargs -r rm -f 2>/dev/null || true
+# Line by line, not xargs: xargs would split a path with spaces and remove the wrong file.
+ls -1t "$DEST"/*.jsonl 2>/dev/null | tail -n +21 | while IFS= read -r old; do rm -f "$old"; done
+true
 exit 0
