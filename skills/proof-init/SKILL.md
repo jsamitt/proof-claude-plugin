@@ -93,8 +93,10 @@ Only after the config is approved:
 
 The script lives in the plugin, not the project, so always call it by that path.
 
-**It needs GitHub's command-line tool (`gh`), signed in with project access.** Cloud
-sessions do not have `gh`. If you are in one, say so plainly, skip this step, and tell the
+**It needs GitHub's command-line tool (`gh`), signed in with project access, on the
+user's own computer.** Cloud sessions have `gh`, but GitHub's proxy there blocks GitHub
+Projects (the board), `gh issue` and `gh pr`, so the board cannot be created from one. If
+you are in one, say so plainly, skip this step, and tell the
 user to run `/proof-init --refresh` in Claude Code on their own computer. Do not report the
 board as set up. Until it runs, priority labels do not exist, so anything that applies a
 rating will have nothing to apply. If board creation fails on permissions, the fix is
@@ -251,20 +253,25 @@ If yes:
    `_partials/digest.md`. Ask the user to **pin** it; that cannot be done from here.
 3. **Fill in `templates/nightly-prompt.md`** with the project repository, the owner's
    GitHub login, their time zone, and the digest issue number. Show the finished prompt.
-4. **The user creates the routine on the Routines page, not you.** Do not create it with a
-   scheduling tool: those tools cannot attach repositories, and a routine without them
-   runs, reports success, and does nothing. Walk the user through it:
-   - Go to **claude.ai/code/routines** → **New routine**
+4. **The user creates the scheduled task on the web page, not you.** The page is where
+   both repositories and the connectors are chosen up front; `/schedule` sets a task up
+   for the repository it is run from, and a task missing the Proof repository runs,
+   reports success, and does nothing. (The prompt attaches a missing repository itself,
+   but attaching both here is the reliable path.) Walk the user through it:
+   - Open **Scheduled tasks** on claude.ai/code (claude.ai/code/routines; they were
+     called *routines* until recently) → **New**
    - Name it, paste the prompt
    - **Repositories:** add the project repository **and** `jsamitt/proof-claude-plugin`
    - **Trigger:** Schedule → Daily, at their chosen time. It is entered in local time and
      handles daylight saving
-   - **Connectors:** keep GitHub if listed; remove the rest. A routine can use every tool
-     it is given without asking
+   - **Connectors:** keep GitHub if listed; remove the rest. A scheduled task can use
+     every tool it is given without asking
    - **Create**, then **Run now**
 5. **Confirm it worked by the digest, not the status.** A green run only means it did not
    crash. Check the digest issue for a new comment. If there is none, the run's transcript
-   (open it from the routine's page) says why.
+   (open it from the task's page) says why. The digest says, in one line, when the
+   board could not be updated from the cloud; the next `/proof-plan` on the user's
+   computer catches it up.
 
 ## 8. Optional: the monthly retro
 
@@ -280,9 +287,9 @@ If yes:
    label existed is better fixed now.)
 3. **Fill in `templates/retro-prompt.md`** with the project repository, the owner's GitHub
    login and their time zone. Show the finished prompt.
-4. **The user creates the routine on the Routines page, not you**, for the same reason as
-   the digest. Walk them through it:
-   - Go to **claude.ai/code/routines** → **New routine**; name it so it is clearly not
+4. **The user creates the scheduled task on the web page, not you**, for the same reason
+   as the digest. Walk them through it:
+   - Open **Scheduled tasks** on claude.ai/code → **New**; name it so it is clearly not
      the digest, e.g. *Proof retro — {repo}*, and paste the prompt
    - **Repositories:** add the project repository **and** `jsamitt/proof-claude-plugin`.
      Without both it runs, reports success, and does nothing

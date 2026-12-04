@@ -181,7 +181,8 @@ board_stage() { _cfg "board.stages.$1"; }
 #   2. Off the board: any issue closed without shipping (not planned or
 #      duplicate) still on it. GitHub's "Item closed" workflow files those
 #      under Shipped as if they were built; a cloud run cannot archive them.
-#   3. Onto the board: an open retro issue that is missing from it.
+#   3. Retros: a closed retro comes off the board; an open one missing from it
+#      goes on. A scheduled retro can do neither from the cloud.
 #
 # Close reasons come back from gh in capitals (COMPLETED, NOT_PLANNED,
 # DUPLICATE); compare them that way. Only stage names from the config are set,
@@ -190,7 +191,7 @@ board_stage() { _cfg "board.stages.$1"; }
 # ---------------------------------------------------------------------------
 board_reconcile() {
   [ -n "${PROOF_PROJECT_NUMBER:-}" ] || { echo "board: call board_init first" >&2; return 1; }
-  local in_review shipped repo items closed retro
+  local in_review shipped repo items closed retro closed_retros
   in_review="$(board_stage in_review)"; shipped="$(board_stage shipped)"
   [ -n "$in_review" ] && [ -n "$shipped" ] || { echo "board: in_review/shipped stage not configured" >&2; return 1; }
   repo="$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)"
@@ -200,6 +201,10 @@ board_reconcile() {
       --limit 1000 --format json 2>/dev/null)" || { echo "board: cannot list board items" >&2; return 1; }
   closed="$(gh issue list --state closed --limit 1000 --json number,stateReason \
       -q '.[] | "\(.number) \(.stateReason // "")"' 2>/dev/null)" || { echo "board: cannot list closed issues" >&2; return 1; }
+  retro=proof-retro   # Proof's own label, created by setup-board.sh
+  # Closed retros come off the board too: they record a look back, not shipped work.
+  closed_retros=" $(gh issue list --state closed --label "$retro" --limit 1000 --json number \
+      -q '.[].number' 2>/dev/null | tr '\n' ' ')"
 
   # item-id <tab> number <tab> status, for this repository's issues only
   printf '%s' "$items" | python3 -c '
@@ -216,7 +221,10 @@ for it in json.load(sys.stdin).get("items", []):
 ' "$repo" | while IFS=$'\t' read -r iid num status; do
       reason="$(printf '%s\n' "$closed" | awk -v n="$num" '$1 == n { print toupper($2); exit }')"
       [ -n "$reason" ] || continue                       # still open
+      case "$closed_retros" in *" $num "*) reason=RETRO ;; esac
       case "$reason" in
+        RETRO)
+          board_archive "$iid" && echo "board: #$num off the board (closed retro)" >&2 ;;
         NOT_PLANNED|DUPLICATE)
           board_archive "$iid" && echo "board: #$num off the board (closed as ${reason})" >&2 ;;
         *)  # COMPLETED, or no reason given
@@ -226,7 +234,6 @@ for it in json.load(sys.stdin).get("items", []):
     done
 
   # Open retro issues missing from the board (a scheduled retro cannot add them).
-  retro=proof-retro   # Proof's own label, created by setup-board.sh
   gh issue list --state open --label "$retro" --json number -q '.[].number' 2>/dev/null \
     | while read -r num; do
         printf '%s' "$items" | python3 -c '

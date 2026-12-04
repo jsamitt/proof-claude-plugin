@@ -35,8 +35,11 @@ This is what makes "apply now" work: tick boxes on your phone, open a session, r
 
 ## 1. Gather
 
-First reconcile the board so its stages are current — a merge happens on GitHub, outside
-any skill run, so an already-merged issue can still read as In Review:
+First reconcile the board so its stages are current. A merge happens on GitHub, outside
+any skill run, so an already-merged issue can still read as In Review, and a cloud run
+(the nightly digest, the retro) cannot touch the board at all. Reconcile moves merged work
+to Shipped, takes closed-without-shipping issues and closed retros off, adds open retros,
+and reports each change: say them in a line, they are what the digest said was owed:
 
 ```bash
 source "${CLAUDE_PLUGIN_ROOT}/scripts/board.sh"
@@ -164,7 +167,7 @@ applies what was ticked — **it never decides anything on the user's behalf.**
 First, check the project repository for activity by its owner in the last 24 hours:
 commits pushed to any branch, pull requests or issues opened, updated, commented on or
 relabelled, **or** ticked-but-unapplied items in the digest (ticking counts as working).
-The retro routine also acts as the owner, so leave out everything on retro issues
+The retro's scheduled task also acts as the owner, so leave out everything on retro issues
 (titled `Proof retro:`), and commits and pull requests on `{branch.prefix}retro-`
 branches: from GitHub's side, its edits and the user's ticks look the same.
 
@@ -179,9 +182,14 @@ Per `_partials/digest.md`.
 
 Run steps 1–5 above, with these adjustments:
 
-- **Board stages may not be readable** from a scheduled session. If the board cannot be
-  reached, infer stages from labels (`in_progress`, `ready`) and open pull requests,
-  and say nothing about it in the digest — this is expected.
+- **The board cannot be reached from a cloud session.** GitHub's proxy there blocks
+  GitHub Projects, and `gh issue` / `gh pr` too; use `gh api` (REST) for issues,
+  comments and labels. Infer stages from labels (`in_progress`, `ready`) and open pull
+  requests. If this run made, or would have made, a board change it could not apply
+  (an issue closed by a ticked item still on the board), add **one** line at the end of
+  the digest naming each one: *"Board not updated from the cloud: #12 should come off
+  the board. It catches up on your next `/proof-plan`."* No board changes owed: say
+  nothing about the board. A green run has to mean the job was done.
 - **Discussions may not be readable** either. If not, skip them silently; the next
   interactive `/proof-plan` covers them.
 - **Cleanup is light**: include only duplicates and superseded issues you are confident

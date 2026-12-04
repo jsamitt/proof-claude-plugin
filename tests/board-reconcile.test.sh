@@ -37,13 +37,16 @@ case "$1 $2" in
  {"id":"I3","status":"In Review","content":{"type":"Issue","number":3,"url":"https://github.com/acme/app/issues/3"}},
  {"id":"I4","status":"In Review","content":{"type":"Issue","number":4,"url":"https://github.com/acme/app/issues/4"}},
  {"id":"I5","status":"Backlog","content":{"type":"Issue","number":5,"url":"https://github.com/other/repo/issues/5"}},
- {"id":"I7","status":"Shipped","content":{"type":"Issue","number":7,"url":"https://github.com/acme/app/issues/7"}}
+ {"id":"I7","status":"Shipped","content":{"type":"Issue","number":7,"url":"https://github.com/acme/app/issues/7"}},
+ {"id":"I8","status":"Shipped","content":{"type":"Issue","number":8,"url":"https://github.com/acme/app/issues/8"}},
+ {"id":"I9","status":"Shipped","content":{"type":"Issue","number":9,"url":"https://github.com/acme/app/issues/9"}}
 ]}
 J
     ;;
   "issue list")
     case "$*" in
-      *closed*) printf '1 COMPLETED\n2 NOT_PLANNED\n3 NOT_PLANNED\n5 NOT_PLANNED\n7 DUPLICATE\n' ;;
+      *closed*proof-retro*) printf '8\n' ;;
+      *closed*) printf '1 COMPLETED\n2 NOT_PLANNED\n3 NOT_PLANNED\n5 NOT_PLANNED\n7 DUPLICATE\n8 COMPLETED\n9 COMPLETED\n' ;;
       *proof-retro*) printf '6\n' ;;
     esac ;;
   "issue view") echo "https://github.com/acme/app/issues/$3" ;;
@@ -73,6 +76,8 @@ grep -q 'edit .*--id I3' "$LOG" && bad "#3 (not planned) was moved to Shipped as
 grep -q 'archive .*--id I7' "$LOG" && ok || bad "#7 (duplicate, sitting in Shipped) not archived"
 grep -q -- '--id I4' "$LOG" && bad "#4 (open) was touched" || ok
 grep -q -- '--id I5' "$LOG" && bad "#5 (another repository) was touched" || ok
+grep -q 'archive .*--id I8' "$LOG" && ok || bad "#8 (closed retro) not archived"
+grep -q -- '--id I9' "$LOG" && bad "#9 (shipped, completed) was touched" || ok
 grep -q 'add .*issues/6' "$LOG" && ok || bad "#6 (open retro, missing) not added"
 case "$out" in *"#2 off the board"*"#3 off the board"*) ok ;; *) bad "changes not reported: $out" ;; esac
 

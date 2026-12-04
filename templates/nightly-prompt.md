@@ -6,4 +6,6 @@ Nightly Proof digest for the GitHub repository {owner}/{repo}. The repository ow
 
 3. Do only what the Nightly mode section lists. Do not work on any issue, change application code, or make any change that was not ticked in the digest.
 
+This runs in Claude's cloud, where GitHub's proxy blocks `gh issue`, `gh pr` and GitHub Projects (the board). Use `gh api` (GitHub's REST API) for issues, comments, labels and pull requests. Never report a board change as done: if one is owed, say so as the skill describes.
+
 End with a one-line summary of what you posted and applied, or exactly "No activity — nothing posted."
