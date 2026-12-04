@@ -49,6 +49,7 @@ confirm in a word. Cover, in order:
    Then ask which model the reviewers should run on (`models.review`: `haiku`, `sonnet`,
    `opus`, `fable`, or the default). Suggest `opus` when the risks include money, auth or
    data loss; otherwise the default (Sonnet), which is cheaper and enough for most diffs.
+   Write the value in lower case, or `null` for the default.
 5. **Goals** — two to four things the project is trying to achieve right now, in plain
    words (*"Pass App Store review"*, *"Grow Pro sign-ups"*). Every priority rating will
    name the goal it serves, so these are worth a minute. Skip if the user has none yet;
@@ -267,6 +268,9 @@ If yes:
    - **Repositories:** add the project repository **and** `jsamitt/proof-claude-plugin`
    - **Trigger:** Schedule → Daily, at their chosen time. It is entered in local time and
      handles daylight saving
+   - **Model:** Sonnet, if the page offers a choice. The task reads Proof's skill files
+     as text, so their `effort` settings do not apply; the model and effort set here
+     are what it runs on
    - **Connectors:** keep GitHub if listed; remove the rest. A scheduled task can use
      every tool it is given without asking
    - **Create**, then **Run now**

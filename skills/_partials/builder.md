@@ -64,7 +64,7 @@ Read the reply **by intent**, not by exact words:
 will check a Haiku build here, and go on with their pick.
 
 A pick below `models.builder_min`, or `here` when the floor is above the session's model,
-is the developer's call. Say once that it is below the project's minimum, and go on.
+is the developer's call (a session on Fable counts as above any floor). Say once that it is below the project's minimum, and go on.
 
 **Write the checkpoint now**, before anything is built, per section 5, with the builder
 just chosen, *Done: none* and *Next:* the first criterion. A first build that is

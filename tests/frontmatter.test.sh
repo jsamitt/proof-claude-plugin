@@ -34,17 +34,29 @@ frontmatter() {
 }
 
 # The value of one key, with a trailing comment, surrounding space and matching
-# quotes removed.
+# quotes removed. The key counts only as YAML reads it: "key:" then a space, a tab or
+# the end of the line ("model:inherit" is one bare string, not a key).
 fm_value() {
   printf '%s\n' "$1" | awk -v key="$2" '
     index($0, key ":") == 1 {
-      v = substr($0, length(key) + 2)
+      rest = substr($0, length(key) + 2)
+      if (rest != "" && rest !~ /^[ \t]/) next
+      v = rest
       sub(/^[ \t]+/, "", v)
-      if (v !~ /^["\047]/) sub(/[ \t]+#.*$/, "", v)
+      if (v ~ /^"[^"]*"[ \t]+#/ || v ~ /^\047[^\047]*\047[ \t]+#/) sub(/[ \t]+#.*$/, "", v)
+      else if (v !~ /^["\047]/) sub(/[ \t]+#.*$/, "", v)
       sub(/[ \t]+$/, "", v)
       if (v ~ /^".*"$/ || v ~ /^\047.*\047$/) v = substr(v, 2, length(v) - 2)
       print v; exit
     }'
+}
+
+# How many lines set this key. YAML parsers disagree on a duplicate key (some error,
+# some take the last), so the checker refuses one.
+fm_count() {
+  printf '%s\n' "$1" | awk -v key="$2" '
+    index($0, key ":") == 1 { rest = substr($0, length(key) + 2); if (rest == "" || rest ~ /^[ \t]/) n++ }
+    END { print n + 0 }'
 }
 
 fm_raw() {
@@ -60,6 +72,7 @@ expected_effort() {
     proof-review|proof-design|proof-retro|proof-handoff|proof-learn|proof-init) echo none ;;
     proof-review-breaker) echo high ;;
     proof-builder|proof-review-correctness|proof-review-risk|proof-review-design) echo none ;;
+    proof-x) echo none ;;   # a stand-in agent, used only by the fixtures below
     *) echo "" ;;
   esac
 }
@@ -83,6 +96,9 @@ check_file() {
   [ $rc -eq 1 ] && { echo "no frontmatter"; return; }
   [ $rc -eq 2 ] && { echo "frontmatter never closes"; return; }
 
+  for k in name description model effort; do
+    [ "$(fm_count "$fm" "$k")" -le 1 ] || { echo "$k is set twice (YAML parsers disagree on which wins)"; return; }
+  done
   [ -n "$(fm_value "$fm" name)" ] || { echo "no name"; return; }
   desc="$(fm_raw "$fm" description)"
   [ -n "$desc" ] || { echo "no description"; return; }
@@ -108,6 +124,9 @@ check_file() {
     if [ "$name" = proof-builder ] && [ "$model" != inherit ]; then
       echo "proof-builder must be model: inherit"; return
     fi
+    case "$name" in
+      proof-review-*) [ "$model" = sonnet ] || { echo "$name must be model: sonnet (models.review overrides it per project)"; return; } ;;
+    esac
   fi
   why="$(check_effort "$name" "$(fm_value "$fm" effort)")"
   [ -n "$why" ] && { echo "$why"; return; }
@@ -288,11 +307,50 @@ model: sonnet
 X
 printf -- '---\r\nname: proof-x\r\ndescription: Reviews\r\nmodel: bogus\r\n---\r\n' > "$TMP/agent-crlf.md"
 expect "is not opus" "$TMP/agent-crlf.md" agent proof-x "fixture: agent, CRLF, bad model"
-fx OK agent proof-review-correctness "agent on fable" <<'X'
+fx "no model" skill proof-learn "no space after the colon is not a key" <<'X'
 ---
-name: proof-review-correctness
+name: proof-learn
+description: Records lessons
+model:inherit
+---
+X
+fx "expected effort: high" skill proof-spec "effort with no space is not set" <<'X'
+---
+name: proof-spec
+description: Builds things
+model: inherit
+effort:high
+---
+X
+fx "effort is set twice" skill proof-spec "duplicate effort" <<'X'
+---
+name: proof-spec
+description: Builds things
+model: inherit
+effort: high
+effort: low
+---
+X
+fx OK skill proof-spec "comment after a quoted value" <<'X'
+---
+name: proof-spec
+description: Builds things
+model: "inherit" # session
+effort: "high" # judgement
+---
+X
+fx OK agent proof-x "agent on fable" <<'X'
+---
+name: proof-x
 description: Reviews
 model: fable
+---
+X
+fx "must be model: sonnet" agent proof-review-risk "reviewer pinned to opus" <<'X'
+---
+name: proof-review-risk
+description: Reviews
+model: opus
 ---
 X
 fx "is not opus" agent proof-review-risk "agent model typo" <<'X'

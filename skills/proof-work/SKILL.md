@@ -137,7 +137,7 @@ comment each time — so anyone can pick up exactly where this left off:
 ### ⏸ Checkpoint — {date}
 
 **Branch:** `{branch}`
-**Builder:** {opus | sonnet | haiku | here} · fix attempts {n}/2 — per `_partials/builder.md`
+**Builder:** {opus | sonnet | haiku | fable | here} · fix attempts {n}/2 — per `_partials/builder.md`
 **Plan:** {link to the `### 📋 Approved plan` comment}
 **Done:** {criteria finished, one line each}
 **Next:** {the very next step, concrete enough to start on cold}

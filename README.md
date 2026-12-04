@@ -250,7 +250,7 @@ step needs more or less than usual:
 | Effort | Commands | Why |
 |---|---|---|
 | **high** | `/proof-spec`, `/proof-plan`, `/proof-work`, `/proof-fix` | Judgement: what to build, in what order, and how. Planning and root causes |
-| **low** | `/proof-release` | Running the project's own release steps in order |
+| **low** | `/proof-release` (and its `/proof-ship` alias) | Running the project's own release steps in order |
 | your own | every other command | Careful reading and writing against rules the project already set; your setting is enough |
 
 A command's effort covers its first reply; after your next message, your own level
@@ -266,6 +266,10 @@ fresh context.
 - **The builder** runs on a model you pick for each issue (below)
 
 `haiku` means Haiku 5.5 on the Anthropic API, and Haiku 4.5 on every other provider.
+
+**Scheduled tasks** (the nightly digest and the retro) read Proof's skill files as text,
+so none of this applies to them: they run on the model and effort set on the task's page.
+`/proof-init` suggests Sonnet there; a scheduled run starts fresh, so it costs no cache.
 
 **The build is where most of the cost is**, so `/proof-work` and `/proof-fix` let you
 choose. The plan (or proposed fix) ends with a line like:

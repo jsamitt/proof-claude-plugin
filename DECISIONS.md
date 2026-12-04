@@ -99,7 +99,7 @@ same change. The first version of this gate lived only in `/proof-spec`, and rev
 
 ## 2026-10-12 — Model tiers last one turn; the build runs on a model the developer picks
 
-> **Amended 2026-12-04** by [Commands stay on the session's model](#2026-12-04--commands-stay-on-the-sessions-model-effort-and-agents-do-the-tuning) ([#35](https://github.com/jsamitt/proof-claude-plugin/issues/35)): skills no longer name a model; the builder choice, verification and escalation below still stand.
+> **Amended 2026-12-04** by [Commands stay on the session's model](#2026-12-04--commands-stay-on-the-sessions-model-effort-and-agents-do-the-tuning--35) ([#35](https://github.com/jsamitt/proof-claude-plugin/issues/35)): skills no longer name a model; the builder choice, verification and escalation below still stand.
 
 **Decision:** Each skill names a model in its frontmatter. `/proof-work` and `/proof-fix`
 plan on Opus, recommend a builder model, and build in the `proof-builder` agent on the

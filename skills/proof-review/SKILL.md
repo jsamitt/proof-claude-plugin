@@ -39,10 +39,12 @@ context — `review.risk_focus` verbatim to the risk reviewer, the whole `design
 the design reviewer, plus the issue's `## Design` section and the path to its frozen copy
 when there is one (`_partials/design-record.md`). Reviewers read and report. **They never edit.**
 
-**Which model.** If `models.review` is `haiku`, `sonnet`, `opus` or `fable`, pass it as
-the model of every reviewer you spawn: it overrides the agents' own Sonnet. Missing or
-`null`: pass no model. Any other value: say once that it is not a model and that the
-reviewers run on their own, then pass no model. Never pass the session's model by
+**Which model.** Read `models.review` with surrounding space removed and in lower case,
+so `"Opus "` counts as `opus`. If it is then `haiku`, `sonnet`, `opus` or `fable`, pass
+it as the model of every reviewer you spawn: it overrides the agents' own Sonnet.
+Missing or `null`: pass no model. Any other value: pass no model, and say in the review
+summary, not only mid-run, that `models.review` is not a model and the reviewers ran on
+Sonnet, so a project that asked for stronger review sees that it did not get it. Never pass the session's model by
 default; the reviewers start with a fresh context, so a smaller model costs no cache.
 
 **Skip the `design` lens when the diff has no UI.** It is also worth running with no
